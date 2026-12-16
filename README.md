@@ -1,13 +1,77 @@
 # Brumeswap
 
-A trade finder for the card game Myths of Brume. Enter a Solana wallet address to see who holds cards you need and could use your spares, then copy an offer to send them.
+A trade finder for [Myths of Brume](https://mythsofbrume.com), a two-player trading card game whose cards live on the Solana blockchain.
 
-It is a static page. `docs/data.json` is a snapshot of which wallet holds which revealed card, read from the public Solana blockchain. The page makes no API calls and contains no keys.
+**Try it: https://therockpreddy.github.io/brumeswap/**
 
-- `docs/`: the site
-- `docs/match.js`: the matching rules
-- `update.py`: refreshes `docs/data.json`; add `--push` to publish it. Needs a Helius API key kept outside this folder
-- `.github/workflows/site.yml`: refreshes the data about every 15 minutes and publishes the site. It reads the key from the `HELIUS_KEY` repository secret
-- `npm test`: checks the matching rules against the current data
+Enter a wallet address to see which players hold cards you need and could use your spares. Pick the cards for each side, then copy the offer and send it to them. You can also look up any card to see who might trade it.
 
-Made by a fan. Not an official Myths of Brume site. Card names and art belong to the game's creators.
+Brumeswap only reads public data. It never connects to a wallet, and it can't move cards.
+
+## How it works
+
+There is no server. A scheduled job reads the blockchain, saves one data file and publishes the site. All the matching happens in the visitor's browser.
+
+```
+Solana → update.py → docs/data.json → GitHub Pages → docs/match.js in the browser
+```
+
+| File | What it does |
+|---|---|
+| `update.py` | Reads every revealed card and its owner, and writes `docs/data.json`. Uses only the Python standard library |
+| `docs/match.js` | The matching rules, with no page code, so you can reuse them elsewhere |
+| `docs/index.html` | The page: layout, styles and interface |
+| `docs/cards.json` | The 300 cards: ID, name, color, type and print run |
+| `docs/cards.webp` | Card pictures in one image, 20 across and 15 down, 140×196 pixels each, in the same order as `cards.json` |
+| `match.test.js` | Tests for the matching rules, including a run against the current data |
+| `.github/workflows/site.yml` | Refreshes the data about every 15 minutes, runs the tests and publishes the site |
+
+`data.json` looks like this. The numbers inside `cards` are positions in `cards.json`, counting from 0, followed by how many copies the wallet holds. `hidden` counts cards that are still face down.
+
+```json
+{ "generated": "2026-12-16T13:00:00Z", "wallets": { "<address>": { "hidden": 0, "cards": { "5": 2, "87": 1 } } } }
+```
+
+## How trades are suggested
+
+1. **What you need.** In your chosen colors: up to 4 copies of each card, enough Suns for a deck (22, split between your colors), and one of each relic. If you choose "Collect them all", one of every card.
+2. **What you can spare.** Cards outside your colors, and copies beyond 4. For collectors, duplicates.
+3. **What others need.** The same rules. A wallet with at least 12 cards is assumed to be building any color that makes up a third or more of them. Anyone else is treated as a collector.
+4. **Who comes first.** The wallet that allows the biggest even trade.
+5. **The suggested offer.** Up to four one-for-one pairs with the same print run, scarcest first. If nothing pairs evenly, it offers the closest single pair and says who it favors.
+
+These are guesses. Brumeswap doesn't know who wants to trade or which cards are strong.
+
+## Run it on your computer
+
+You need Python 3 and, for the tests, Node 22 or newer. There is nothing to install.
+
+```
+python -m http.server 8000 -d docs
+npm test
+```
+
+Then open http://localhost:8000. The saved data is enough to try it. To refresh it, get an API key from [Helius](https://www.helius.dev), put it in the `HELIUS_KEY` environment variable, and run `python update.py`.
+
+## Publish your own copy
+
+1. Fork this repository.
+2. In **Settings → Pages**, set **Source** to **GitHub Actions**.
+3. In **Settings → Secrets and variables → Actions**, add a secret named `HELIUS_KEY`. Without it, the site still publishes, using the saved data.
+4. Open the **Actions** tab, turn workflows on, and run **Refresh and publish**.
+
+Never put the key in a file here. GitHub pauses scheduled jobs in public repositories after 60 days without activity, and you can turn them back on in the **Actions** tab.
+
+## Ideas for taking it further
+
+- Want lists, so players can say what they're after
+- A way to mark yourself as open to trades, or to hide your wallet
+- Card strength or recent prices, so offers compare more than print runs
+- Signing a swap in the browser, so both cards move together or not at all
+- Another game: change the collection address in `update.py`, replace `cards.json` and `cards.webp`, and adjust the colors and deck rules in `match.js`
+
+## License
+
+The code is under the [MIT license](LICENSE), so you can use, change and share it. That doesn't cover the card names, text and art, which belong to the creators of Myths of Brume.
+
+Made by a fan. Not an official Myths of Brume site.

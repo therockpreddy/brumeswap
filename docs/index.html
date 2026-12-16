@@ -52,7 +52,7 @@ header :focus-visible{outline-color:#f2d98b}#say{margin:10px 0 0;min-height:1.5e
 .find{background:var(--pale);padding-block:44px 52px}.find .bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:16px 0 20px}.find input[type=search]{flex:0 1 320px}
 .check{display:flex;align-items:center;gap:8px;min-height:44px;margin:0;font-weight:400}.check input{min-height:0;width:20px;height:20px;accent-color:var(--hood)}
 .wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:22px 14px}
-footer{background:var(--dusk);color:#e3e0ee;padding-block:32px 44px;font-size:15px}footer p+p{margin-top:10px}
+footer{background:var(--dusk);color:#e3e0ee;padding-block:32px 44px;font-size:15px}footer p+p{margin-top:10px}footer a{color:inherit;text-underline-offset:3px}footer :focus-visible{outline-color:#f2d98b}
 @media(max-width:860px){.desk{grid-template-columns:minmax(0,1fr)}#list{max-height:290px}}
 @media(max-width:600px){.side,.top,.offer{padding-inline:12px}.grid{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));max-height:420px}.wall{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}}
 </style></head><body>
@@ -75,13 +75,13 @@ footer{background:var(--dusk);color:#e3e0ee;padding-block:32px 44px;font-size:15
 <div class="bar"><input type="search" id="q" placeholder="Card name" aria-label="Card name"><label class="check" id="ml" hidden><input type="checkbox" id="miss" checked> Only cards I need</label></div>
 <div class="wall" id="wall"></div><p style="margin-top:22px"><button id="more">Show more cards</button></p></div></section>
 </main>
-<footer><div class="in"><p id="age"></p><p>Suggestions are guesses from what each wallet holds. Brumeswap can’t tell whether someone wants to trade, and it compares cards only by how many will be printed, not how strong they are, so ask first, and check that they still own the card before you agree.</p><p>Brumeswap never connects to your wallet and can’t move cards. Never share your seed phrase with anyone who offers a trade.</p><p>Made by a fan. Not an official Myths of Brume site.</p></div></footer>
+<footer><div class="in"><p id="age"></p><p>Suggestions are guesses from what each wallet holds. Brumeswap can’t tell whether someone wants to trade, and it compares cards only by how many will be printed, not how strong they are, so ask first, and check that they still own the card before you agree.</p><p>Brumeswap never connects to your wallet and can’t move cards. Never share your seed phrase with anyone who offers a trade.</p><p>Made by a fan. Not an official Myths of Brume site. <a href="https://github.com/therockpreddy/brumeswap">See the code on GitHub</a></p></div></footer>
 
 <script type="module">
 import {COLORS,tally,guessColors,plan,partners,suggest,balance,isAddress} from './match.js';
 const $=i=>document.getElementById(i),cap=s=>s[0].toUpperCase()+s.slice(1),short=a=>a.slice(0,4)+'…'+a.slice(-4),n=(x,w)=>`${x.toLocaleString()} ${w}${x===1?'':'s'}`;
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a==='css'?e.style.cssText=v:a in e?e[a]=v:e.setAttribute(a,v);e.append(...k);return e};
-let C=[],D,me=null,cols=[],mine,P=[],cur=null,must=null,give={},get={},shown=24;
+let when='',C=[],D,me=null,cols=[],mine,P=[],cur=null,must=null,give={},get={},shown=24;
 
 /* the header: the first pair of cards in the suggested swap trade places */
 const art=i=>`${i%20/19*100}% ${Math.floor(i/20)/14*100}%`,hero=(give,get)=>{$('h1c').style.backgroundPosition=art(give);$('h2c').style.backgroundPosition=art(get)};
@@ -97,7 +97,7 @@ function chips(){const b=(t,on,f,c)=>{const x=el('button',{type:'button','aria-p
 function refresh(keep){
  const h=D.wallets[me],t=tally(C,h.cards);mine=plan(C,h.cards,cols);P=partners(C,D.wallets,me,mine,must);
  $('sum').textContent=`${short(me)} has ${n(t.total,'card')}`;
- $('sub').textContent=(cols.length?'We keep up to 4 of each card in your colors, and treat the rest as spare.':'We keep one of each card, and treat duplicates as spare.')+(h.hidden?` ${n(h.hidden,'card')} still face down.`:'');
+ $('sub').textContent=(cols.length?'We keep up to 4 of each card in your colors, and treat the rest as spare.':'We keep one of each card, and treat duplicates as spare.')+(h.hidden?` ${n(h.hidden,'card')} still face down.`:'')+` Updated ${when}.`;
  chips();$('filter').hidden=must==null;
  if(must!=null)$('filter').replaceChildren(`Only wallets that can spare ${C[must].name}. `,el('button',{className:'text',type:'button',textContent:'Show everyone',onclick:()=>{must=null;refresh()}}));
  $('none').textContent=P.length?`${n(P.length,'wallet')}, best match first`:must!=null?'Nobody looks able to spare this card right now.':'No two-way trades for this choice. Try other colors, or look up a card below.';
@@ -128,8 +128,8 @@ function open(a){if(!D)return;
 $('f').onsubmit=e=>{e.preventDefault();open($('w').value.trim())};
 
 try{const j=async f=>{const r=await fetch(f,{cache:'no-cache'});if(!r.ok)throw 0;return r.json()};[C,D]=await Promise.all([j('cards.json'),j('data.json')]);
- const W=Object.values(D.wallets),c=W.reduce((s,w)=>s+sum(w.cards),0);$('age').textContent=`Cards read from the Solana blockchain on ${new Date(D.generated).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}.`;
- $('say').textContent='';$('say').append(`${c.toLocaleString()} revealed cards in ${W.length} wallets. `,el('button',{className:'text',type:'button',textContent:'Try an example wallet',css:'min-height:0',onclick:()=>{const k=Object.keys(D.wallets).filter(a=>sum(D.wallets[a].cards)>=24),a=k[Math.floor(Math.random()*k.length)];$('w').value=a;open(a)}}));
+ const W=Object.values(D.wallets),c=W.reduce((s,w)=>s+sum(w.cards),0);when=new Date(D.generated).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});$('age').textContent=`Cards last read from the Solana blockchain on ${when}, shown in your time zone.`;
+ $('say').textContent='';$('say').append(`${c.toLocaleString()} revealed cards in ${W.length} wallets, updated ${when}. `,el('button',{className:'text',type:'button',textContent:'Try an example wallet',css:'min-height:0',onclick:()=>{const k=Object.keys(D.wallets).filter(a=>sum(D.wallets[a].cards)>=24),a=k[Math.floor(Math.random()*k.length)];$('w').value=a;open(a)}}));
  wall();const a=new URLSearchParams(location.hash.slice(1)).get('wallet');if(a){$('w').value=a;open(a)}
 }catch(e){console.error(e);$('say').textContent='The card data didn’t load. Reload the page to try again.'}
 </script></body></html>

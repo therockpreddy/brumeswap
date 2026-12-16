@@ -68,7 +68,7 @@ footer{background:var(--dusk);color:#e3e0ee;padding-block:32px 44px;font-size:15
 
 <main>
 <div id="mine" hidden><div class="in">
- <section class="who"><div><h2 id="sum"></h2><p class="soft" id="sub"></p></div><div><b id="cl">What are you building?</b><div class="chips" id="chips" role="group" aria-labelledby="cl"></div></div></section>
+ <section class="who"><div><h2 id="sum"></h2><p class="soft" id="sub"></p></div><div><b id="cl">Which prisma are you building?</b><div class="chips" id="chips" role="group" aria-labelledby="cl"></div></div></section>
  <div class="desk"><section id="partners"><h2>Trade partners</h2><div class="filter" id="filter" hidden></div><p class="soft" id="none" style="margin-top:12px"></p><ol id="list"></ol></section>
  <section class="table" id="table" aria-label="Trade table"><div class="top"><div><h3 id="pt"></h3><p class="soft" id="pa"></p></div><button class="text" id="cpw">Copy their address</button></div>
  <div class="sides"><div class="side"><h3>You give</h3><p class="soft" id="gn"></p><div class="grid" id="give"></div></div><div class="side"><h3>You get</h3><p class="soft" id="tn"></p><div class="grid" id="get"></div></div></div>
@@ -76,7 +76,7 @@ footer{background:var(--dusk);color:#e3e0ee;padding-block:32px 44px;font-size:15
 </div></div>
 
 <section class="find" id="find"><div class="in"><h2 id="fh">Look up a card</h2><p class="soft" id="fp"></p>
-<div class="chips" id="fc" role="group" aria-label="Filter by color"></div>
+<div class="chips" id="fc" role="group" aria-label="Filter by prisma"></div>
 <div class="bar"><input type="search" id="q" placeholder="Card name" aria-label="Card name"><select id="ft" aria-label="Filter by card type"></select><label class="check" id="ml" hidden><input type="checkbox" id="miss" checked> Only cards I need</label></div>
 <p class="soft" id="fn" role="status" style="margin-bottom:14px"></p><div class="wall" id="wall"></div><p style="margin-top:22px"><button id="more">Show more cards</button></p></div></section>
 </main>
@@ -94,7 +94,7 @@ function cross(i,j){const s=$('swap');s.classList.add('still');s.classList.remov
 
 function tile(i,note,on,act,label){const c=C[i];
  return el('button',{className:'c',type:'button',onclick:act,'aria-label':`${c.name}, ${label||note}`,...(on?{'data-on':''}:{})},el('span',{className:'art',css:`background-position:${i%20/19*100}% ${Math.floor(i/20)/14*100}%`}),c.name,el('small',{textContent:note}))}
-const lean=c=>c.length?`Looks like ${c.map(cap).join(' and ')}`:'No clear color';
+const lean=c=>c.length?`Looks like ${c.map(cap).join(' and ')}`:'No clear prisma';
 
 function chips(){const b=(t,on,f,c)=>{const x=el('button',{type:'button','aria-pressed':String(on),onclick:f});if(c)x.append(el('i',{css:`--c:var(--${c})`}));x.append(t);return x};
  $('chips').replaceChildren(...COLORS.map(k=>b(cap(k),cols.includes(k),()=>{cols=cols.includes(k)?cols.filter(x=>x!==k):[...cols,k];must=null;refresh()},k)),b('Collect them all',!cols.length,()=>{cols=[];must=null;refresh()}))}
@@ -102,10 +102,10 @@ function chips(){const b=(t,on,f,c)=>{const x=el('button',{type:'button','aria-p
 function refresh(keep){
  const h=D.wallets[me],t=tally(C,h.cards);mine=plan(C,h.cards,cols);P=partners(C,D.wallets,me,mine,must);
  $('sum').textContent=`${short(me)} has ${n(t.total,'card')}`;
- $('sub').textContent=(cols.length?'We keep up to 4 of each card in your colors, and treat the rest as spare.':'We keep one of each card, and treat duplicates as spare.')+(h.hidden?` ${n(h.hidden,'card')} still face down.`:'')+` Updated ${when}.`;
+ $('sub').textContent=(cols.length?'We keep up to 4 of each card in your prisma, and treat the rest as spare.':'We keep one of each card, and treat duplicates as spare.')+(h.hidden?` ${n(h.hidden,'card')} still face down.`:'')+` Updated ${when}.`;
  chips();$('filter').hidden=must==null;
  if(must!=null)$('filter').replaceChildren(`Only wallets that can spare ${C[must].name}. `,el('button',{className:'text',type:'button',textContent:'Show everyone',onclick:()=>{must=null;refresh()}}),' ',el('button',{className:'text',type:'button',textContent:'Back to the cards',onclick:()=>go('find')}));
- $('none').textContent=P.length?`${n(P.length,'wallet')}, best match first`:must!=null?'Nobody looks able to spare this card right now.':'No two-way trades for this choice. Try other colors, or look up a card below.';
+ $('none').textContent=P.length?`${n(P.length,'wallet')}, best match first`:must!=null?'Nobody looks able to spare this card right now.':'No two-way trades for this choice. Try other prisma, or look up a card below.';
  cur=(keep&&P.find(p=>p.address===keep))||P[0]||null;list();pick(cur);wall()}
 function list(){$('list').replaceChildren(...P.map(p=>el('li',{},el('button',{type:'button','aria-current':String(p===cur),onclick:()=>{cur=p;list();pick(p);if(innerWidth<861)$('table').scrollIntoView({block:'start'})}},el('b',{textContent:short(p.address)}),el('span',{textContent:lean(p.colors)}),el('span',{textContent:`Has ${p.get.count} you need, needs ${p.give.count} of yours`})))))}
 function pick(p){$('table').hidden=!p;if(!p)return;const s=suggest(C,p.get,p.give,4,p.get.cards[must]?must:undefined);give=s.give;get=s.get;table()}
@@ -122,7 +122,7 @@ $('copy').onclick=e=>{const l=o=>Object.entries(o).map(([i,q])=>`- ${q}x ${C[i].
 const ENT=['Cultist','Forger','Librarian','Wanderer'],kind=c=>c.type.startsWith('Locus')?'Locus':ENT.includes(c.type)?'Entity':c.type;
 const TYPES=[['','All types'],['Entity','Entities'],...ENT.map(x=>[x,`Entities: ${x}s`]),['Locus','Loci'],['Action','Actions'],['Glitch','Glitches'],['Phenomenon','Phenomena'],['Relic','Relics'],['Sun','Suns']];
 $('ft').append(...TYPES.map(([v,t])=>el('option',{value:v,textContent:t})));
-function hues(){$('fc').replaceChildren(...[['','All colors'],...COLORS.map(k=>[k,cap(k)]),['none','Colorless']].map(([k,t])=>{const b=el('button',{type:'button','aria-pressed':String(hue===k),onclick:()=>{hue=k;shown=24;hues();wall();$('fc').children[['',...COLORS,'none'].indexOf(k)].focus()}});if(k)b.append(el('i',{css:`--c:var(--${k})`}));b.append(t);return b}))}
+function hues(){$('fc').replaceChildren(...[['','All prisma'],...COLORS.map(k=>[k,cap(k)]),['none','No prisma']].map(([k,t])=>{const b=el('button',{type:'button','aria-pressed':String(hue===k),onclick:()=>{hue=k;shown=24;hues();wall();$('fc').children[['',...COLORS,'none'].indexOf(k)].focus()}});if(k)b.append(el('i',{css:`--c:var(--${k})`}));b.append(t);return b}))}
 hues();
 function reset(){$('q').value='';$('ft').value='';hue='';$('miss').checked=false;shown=24;hues();wall()}
 function wall(){const ty=$('ft').value;const t=$('q').value.trim().toLowerCase(),need=me&&$('miss').checked;$('ml').hidden=!me;

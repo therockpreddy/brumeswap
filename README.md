@@ -4,7 +4,7 @@ A trade finder for [Myths of Brume](https://mythsofbrume.com), a two-player trad
 
 **Try it: https://therockpreddy.github.io/brumeswap/**
 
-Enter a wallet address to see which players hold cards you need and could use your spares. Pick the cards for each side, then copy the offer and send it to them. You can also look up cards by name, color or type to see who might trade them.
+Enter a wallet address to see which players hold cards you need and could use your spares. Pick the cards for each side, then copy the offer and send it to them. You can also look up cards by name, prisma or type to see who might trade them.
 
 Brumeswap only reads public data. It never connects to a wallet, and it can't move cards.
 
@@ -21,7 +21,7 @@ Solana → update.py → docs/data.json → GitHub Pages → docs/match.js in th
 | `update.py` | Reads every revealed card and its owner, and writes `docs/data.json`. Uses only the Python standard library |
 | `docs/match.js` | The matching rules, with no page code, so you can reuse them elsewhere |
 | `docs/index.html` | The page: layout, styles and interface |
-| `docs/cards.json` | The 300 cards: ID, name, color, type and print run |
+| `docs/cards.json` | The 300 cards: ID, name, prisma (as `color`), type and print run |
 | `docs/cards.webp` | Card pictures in one image, 20 across and 15 down, 140×196 pixels each, in the same order as `cards.json` |
 | `match.test.js` | Tests for the matching rules, including a run against the current data |
 | `.github/workflows/site.yml` | Refreshes the data about every 15 minutes, runs the tests and publishes the site |
@@ -34,9 +34,9 @@ Solana → update.py → docs/data.json → GitHub Pages → docs/match.js in th
 
 ## How trades are suggested
 
-1. **What you need.** In your chosen colors: up to 4 copies of each card, enough Suns for a deck (22, split between your colors), and one of each relic. If you choose "Collect them all", one of every card.
-2. **What you can spare.** Cards outside your colors, and copies beyond 4. For collectors, duplicates.
-3. **What others need.** The same rules. A wallet with at least 12 cards is assumed to be building any color that makes up a third or more of them. Anyone else is treated as a collector.
+1. **What you need.** In your chosen prisma (the game's word for its five colors): up to 4 copies of each card, enough Suns for a deck (22, split between your prisma), and one of each relic. If you choose "Collect them all", one of every card.
+2. **What you can spare.** Cards outside your prisma, and copies beyond 4. For collectors, duplicates.
+3. **What others need.** The same rules. A wallet with at least 12 cards is assumed to be building any prisma that makes up a third or more of them. Anyone else is treated as a collector.
 4. **Who comes first.** The wallet that allows the biggest even trade.
 5. **The suggested offer.** Up to four one-for-one pairs with the same print run, scarcest first. If nothing pairs evenly, it offers the closest single pair and says who it favors.
 
@@ -68,7 +68,7 @@ Never put the key in a file here. GitHub pauses scheduled jobs in public reposit
 - A way to mark yourself as open to trades, or to hide your wallet
 - Card strength or recent prices, so offers compare more than print runs
 - Signing a swap in the browser, so both cards move together or not at all
-- Another game: change the collection address in `update.py`, replace `cards.json` and `cards.webp`, and adjust the colors and deck rules in `match.js`
+- Another game: change the collection address in `update.py`, replace `cards.json` and `cards.webp`, and adjust the prisma and deck rules in `match.js`
 
 ## License
 

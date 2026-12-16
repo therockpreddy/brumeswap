@@ -4,7 +4,7 @@ A trade finder for [Myths of Brume](https://mythsofbrume.com), a two-player trad
 
 **Try it: https://therockpreddy.github.io/brumeswap/**
 
-Enter a wallet address to see which players hold cards you need and could use your spares. Pick the cards for each side, then copy the offer and send it to them. You can also look up cards by name, prisma or type to see who might trade them.
+Enter a wallet address to see which players hold cards you need and could use your spares. Pick the cards for each side, then copy the offer and send it to them. You can also look up cards by name, prisma or type. Each card has its own page showing everyone who holds it, who may be able to spare it and what they may want back, with a link you can share, such as `#card=MOB-181`.
 
 Brumeswap only reads public data. It never connects to a wallet, and it can't move cards.
 
@@ -42,6 +42,8 @@ Solana → update.py → docs/data.json → GitHub Pages → docs/match.js in th
 3. **What others need.** The same rules. A wallet with at least 12 cards is assumed to be building any prisma that makes up a third or more of them. Anyone else is treated as a collector.
 4. **Who comes first.** The wallet that allows the biggest even trade.
 5. **The suggested offer.** Up to four one-for-one pairs with the same print run, scarcest first. If nothing pairs evenly, it offers the closest single pair and says who it favors.
+
+A card's page lists every holder, grouped by how likely a swap looks. Wallets with fewer than 12 cards are marked "Hard to say".
 
 These are guesses. Brumeswap doesn't know who wants to trade or which cards are strong.
 

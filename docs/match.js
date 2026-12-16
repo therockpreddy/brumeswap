@@ -3,6 +3,8 @@ export const COLORS = ['foramen', 'fulminis', 'ignis', 'nexus', 'splendor'];
 export const COPIES = 4;   // most copies of a card a deck may hold (Suns have no limit)
 export const SUNS = 22;    // Suns a 60-card deck wants, split between its colors
 
+const FEW = 12;            // below this many cards, don't guess what a wallet is building
+
 const isSun = c => c.type === 'Sun';
 
 export function tally(cards, held) {
@@ -15,7 +17,7 @@ export function tally(cards, held) {
 // A wallet leans toward a color when at least a third of its cards are that color.
 export function guessColors(cards, held) {
   const t = tally(cards, held);
-  return t.total < 12 ? [] : COLORS.filter(k => t[k] / t.total >= 1 / 3);
+  return t.total < FEW ? [] : COLORS.filter(k => t[k] / t.total >= 1 / 3);
 }
 
 // With colors: building a deck. Without: collecting one of every card.
@@ -94,3 +96,66 @@ export function balance(cards, get, give) {
 }
 
 export const isAddress = s => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
+
+
+// ---- Who holds a card ----
+
+const gap = (cards, a, b) => Math.max(cards[a].copies, cards[b].copies) / Math.min(cards[a].copies, cards[b].copies);
+// Orders cards by how close their print run is to card i, Suns last.
+const nearest = (cards, i, list) => list.sort((a, b) =>
+  isSun(cards[a]) - isSun(cards[b]) || gap(cards, i, a) - gap(cards, i, b));
+
+// Guesses why a wallet could or couldn't part with card i.
+export function reason(cards, held, colors, spare, i) {
+  const c = cards[i];
+  if (spare) return !colors.length ? 'duplicate' : c.color !== 'none' && !colors.includes(c.color) ? 'outside' : isSun(c) ? 'suns' : 'extra';
+  if (!colors.length) return 'only';
+  return c.color === 'none' ? 'relic' : isSun(c) ? 'needs-suns' : 'building';
+}
+
+// Everyone holding card i, most promising first. Without a wallet (me, myPlan) it says who may
+// have a spare and what they may want back. With one, `back` lists only your own spares.
+//   fit: 'even'   they may spare it, and a spare of yours has a matching print run
+//        'spare'  they may spare it (and, with a wallet, nothing of yours matches evenly)
+//        'unsure' they show too few cards to guess
+//        'using'  every copy looks in use
+export function holders(cards, wallets, i, me, myPlan) {
+  const list = [];
+  for (const [address, w] of Object.entries(wallets)) {
+    const count = w.cards[i]; if (!count || address === me) continue;
+    const colors = guessColors(cards, w.cards), p = plan(cards, w.cards, colors), spare = p.spare[i] || 0;
+    const ids = Object.keys(myPlan ? flow(cards, myPlan, p).cards : p.want).map(Number).filter(x => x !== i);
+    // with no wallet, lead with cards they already run some copies of: the clearest sign of a want
+    const back = nearest(cards, i, ids.sort((a, b) => (w.cards[b] || 0) - (w.cards[a] || 0) || a - b));
+    const even = back.filter(x => gap(cards, i, x) <= 1.15);
+    list.push({ address, count, spare, colors, hidden: w.hidden || 0, tally: tally(cards, w.cards), plan: p, back, even,
+      why: reason(cards, w.cards, colors, spare, i), fit: tally(cards, w.cards).total < FEW ? 'unsure' : !spare ? 'using' : myPlan && even.length ? 'even' : 'spare' });
+  }
+  const rank = { even: 0, spare: 1, unsure: 2, using: 3 };
+  return list.sort((a, b) => rank[a.fit] - rank[b.fit] || (myPlan ? !!b.back.length - !!a.back.length : 0)
+    || b.spare - a.spare || b.tally.total - a.tally.total || (a.address < b.address ? -1 : 1));
+}
+
+// One trade partner with card i always on the table, even if they seem to be using it (`stretch`)
+// or you didn't seem to need it. If none of your spares fit them, all your spares are offered (`loose`).
+export function ask(cards, wallets, me, myPlan, address, i) {
+  const held = wallets[address].cards, colors = guessColors(cards, held), p = plan(cards, held, colors), stretch = !p.spare[i];
+  const get = flow(cards, { ...p, spare: { ...p.spare, [i]: p.spare[i] || held[i] } }, { ...myPlan, want: { ...myPlan.want, [i]: myPlan.want[i] || 1 } });
+  get.count = Math.max(1, get.count);
+  const { [i]: _, ...spare } = myPlan.spare, mine = { ...myPlan, spare }, give = flow(cards, mine, p), loose = !give.count;
+  if (loose) give.cards = spare;
+  return { address, colors, get, give, even: Math.min(get.count, give.count), stretch, loose };
+}
+
+// Wallets with no two-way trade, for when someone wants to see everybody. `list` is who is already shown.
+export function others(cards, wallets, me, myPlan, list) {
+  const shown = new Set(list.map(p => p.address)), out = [];
+  for (const [address, w] of Object.entries(wallets)) {
+    if (address === me || shown.has(address) || !Object.keys(w.cards).length) continue;
+    const colors = guessColors(cards, w.cards), p = plan(cards, w.cards, colors);
+    const get = flow(cards, p, myPlan), give = flow(cards, myPlan, p), loose = !give.count;
+    if (loose) give.cards = { ...myPlan.spare };
+    out.push({ address, colors, get, give, even: 0, oneWay: true, loose });
+  }
+  return out.sort((a, b) => b.get.count - a.get.count || b.give.count - a.give.count || (a.address < b.address ? -1 : 1));
+}

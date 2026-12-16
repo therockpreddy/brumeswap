@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { plan, flow, guessColors, partners, suggest, balance, isAddress, tally } from './docs/match.js';
+import { plan, flow, guessColors, partners, suggest, balance, isAddress, tally, holders, ask, others } from './docs/match.js';
 const C = [{ color: 'ignis', type: 'Glitch', copies: 150 }, { color: 'nexus', type: 'Glitch', copies: 250 }, { color: 'ignis', type: 'Sun', copies: 600 }, { color: 'ignis', type: 'Sun', copies: 600 }, { color: 'none', type: 'Relic', copies: 100 }];
 test('a deck keeps four copies and gives away other colors', () => {
   const p = plan(C, { 0: 6, 1: 3 }, ['ignis']);
@@ -32,4 +32,30 @@ test('suggestions pair similar print runs, and a requested card is always includ
   const get = { cards: { 0: 1, 1: 1 } }, give = { cards: { 2: 1 } };
   assert.deepEqual(suggest(D, get, give), { get: { 1: 1 }, give: { 2: 1 } });
   const s = suggest(D, get, give, 4, 0); assert.deepEqual(s, { get: { 0: 1 }, give: { 2: 1 } }); assert.equal(balance(D, s.get, s.give), 'you');
+});
+test('live data: every holder of every card is listed, and can be asked for it', () => {
+  const cards = JSON.parse(fs.readFileSync('docs/cards.json')), W = JSON.parse(fs.readFileSync('docs/data.json')).wallets;
+  const plans = Object.fromEntries(Object.entries(W).map(([a, w]) => [a, plan(cards, w.cards, guessColors(cards, w.cards))]));
+  for (let i = 0; i < cards.length; i++) {
+    const have = Object.keys(W).filter(a => W[a].cards[i]).sort();
+    assert.deepEqual(holders(cards, W, i).map(h => h.address).sort(), have);
+    for (const me of Object.keys(W)) {
+      const H = holders(cards, W, i, me, plans[me]);
+      assert.equal(H.length, have.filter(a => a !== me).length);
+      for (const h of H) {
+        assert.ok(h.spare <= h.count); assert.equal(h.fit === 'unsure', h.tally.total < 12);
+        const t = ask(cards, W, me, plans[me], h.address, i);
+        assert.ok(t.get.cards[i] >= 1);
+        for (const [x, n] of Object.entries(t.get.cards)) assert.ok(n <= W[h.address].cards[x]);
+        for (const [x, n] of Object.entries(t.give.cards)) assert.ok(n <= W[me].cards[x]);
+      }
+    }
+  }
+});
+test('live data: showing every wallet leaves nobody out', () => {
+  const cards = JSON.parse(fs.readFileSync('docs/cards.json')), W = JSON.parse(fs.readFileSync('docs/data.json')).wallets;
+  for (const [me, w] of Object.entries(W)) {
+    const p = plan(cards, w.cards, guessColors(cards, w.cards)), two = partners(cards, W, me, p), all = [...two, ...others(cards, W, me, p, two)];
+    assert.equal(new Set(all.map(x => x.address)).size, Object.keys(W).filter(a => a !== me && Object.keys(W[a].cards).length).length);
+  }
 });

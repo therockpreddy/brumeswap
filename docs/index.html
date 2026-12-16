@@ -17,6 +17,7 @@ button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid var(-
 [hidden]{display:none!important}
 
 header{position:relative;background:linear-gradient(#352f57 35%,#5d6286 72%,#8fa9ab);color:#f3f1f7;min-height:430px;overflow:hidden}
+header .stats{position:absolute;z-index:2;top:14px;right:max(16px,3vw);color:inherit;font-weight:600;padding:10px 0;text-underline-offset:4px}
 #mist{position:absolute;inset:auto 0 0;height:150px;background:linear-gradient(to top,var(--fog) 6%,#cfd9d6b3 34%,#cfd9d64d 66%,#cfd9d600);pointer-events:none}
 #swap{--w:168px;--s:118px;position:absolute;right:max(3vw,calc(50vw - 590px));bottom:24px;width:calc(var(--s)*3 + var(--w));height:calc(var(--w)*1.4 + 34px);pointer-events:none}
 #swap i{position:absolute;left:0;top:0;width:var(--w);aspect-ratio:140/196;background:url(cards.webp) 0 0/2000% 1500%;image-rendering:pixelated;transform:translate(calc(var(--x)*var(--s)),var(--y)) rotate(var(--r));transition:transform 1.3s cubic-bezier(.5,0,.2,1)}
@@ -58,7 +59,7 @@ footer{background:var(--dusk);color:#e3e0ee;padding-block:32px 44px;font-size:15
 @media(max-width:860px){.desk{grid-template-columns:minmax(0,1fr)}#list{max-height:290px}}
 @media(max-width:600px){.side,.top,.offer{padding-inline:12px}.grid{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));max-height:420px}.wall{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}}
 </style></head><body>
-<header><div class="in">
+<header><a class="stats" href="stats.html">Pack stats</a><div class="in">
 <h1>Brumeswap</h1><p>Find the Myths of Brume players who have the cards you need, and need the ones you can spare.</p>
 <form id="f"><div style="flex:1 1 100%"><label for="w">Your wallet address</label></div><input id="w" autocomplete="off" spellcheck="false" placeholder="Solana address"><button class="go">Find trades</button></form>
 <p id="say" role="status">Loading the latest cards…</p></div>

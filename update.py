@@ -1,7 +1,7 @@
-"""Refresh docs/data.json from the Solana blockchain. Read-only.
+"""Refresh docs/data.json and docs/packs.json from the Solana blockchain. Read-only.
 
-  python update.py          refresh the file
-  python update.py --push   refresh, check for secrets, then commit and push only that file
+  python update.py          refresh the files
+  python update.py --push   refresh, check for secrets, then commit and push only those files
 
 The Helius key comes from HELIUS_KEY, or from the file named in HELIUS_KEY_FILE
 (default: ../helius.api.txt). It must stay outside this folder.
@@ -9,8 +9,17 @@ The Helius key comes from HELIUS_KEY, or from the file named in HELIUS_KEY_FILE
 import collections, datetime, json, os, re, subprocess, sys, time, urllib.request
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(ROOT, 'docs', 'data.json')
 CARDS = '7bkPr1jBe9hiVfaqqv428RtJ58sH5BprMJxmB22MF4VS'   # the game's card collection
+# Pack collection, estimated supply (cards on chain for that pack / 6), and test packs
+# the developers minted and burned before launch, which are left out of the counts.
+PACKS = {
+    'basic': ('GqQycVz8bqzH1aPBoVDiJGdnv7LMZ4jaxwTZ6joGBPSK', 5491, 9),
+    'foramen': ('7HqJAG96A4whnmAhtrh6vRn8F9EdQiHZ7XHJNzSnSTah', 1066, 1),
+    'fulminis': ('9ftMfS6uGNq3qB93acNrnUpiV6Y5NKyNdRtpKvbVHiir', 1050, 0),
+    'ignis': ('59GbbXQRhDNtMByXYosdUAbjgMw2ThCEC8hdEfeJwic1', 1029, 1),
+    'nexus': ('GQVWB4AaaU1gXAwJrRorWLdLAia1h2uu7zoaqeQ65Mef', 1041, 1),
+    'splendor': ('Cqc7P9hVorcpnYFgonAsuNa5vvdqndDnBx8vNMgMMBti', 1037, 1),
+}
 
 
 def key():
@@ -34,23 +43,43 @@ def rpc(k, method, params):
     sys.exit(f'{method} failed: ' + err.replace(k, '<key>'))
 
 
+def group(k, collection):
+    page = 1
+    while True:
+        items = rpc(k, 'getAssetsByGroup', {'groupKey': 'collection', 'groupValue': collection, 'page': page, 'limit': 1000})['items']
+        yield from items
+        if len(items) < 1000: return
+        page += 1
+
+
+def packs(k):
+    out = []
+    for name, (collection, total, tests) in PACKS.items():
+        burnt = [bool(a.get('burnt')) for a in group(k, collection)]     # opening a pack burns it
+        if len(burnt) <= tests: sys.exit(f'no {name} packs came back; keeping the old files')
+        out.append({'type': name, 'total': total, 'minted': len(burnt) - tests, 'opened': sum(burnt) - tests})
+    return out
+
+
 def build(k):
     with open(os.path.join(ROOT, 'docs', 'cards.json'), encoding='utf-8') as f:
         index = {c['id']: i for i, c in enumerate(json.load(f))}
-    held, hidden, page = collections.defaultdict(collections.Counter), collections.Counter(), 1
-    while True:
-        items = rpc(k, 'getAssetsByGroup', {'groupKey': 'collection', 'groupValue': CARDS, 'page': page, 'limit': 1000})['items']
-        for a in items:
-            if a.get('burnt'): continue
-            owner = a['ownership']['owner']
-            cid = next((x['value'] for x in a['content']['metadata'].get('attributes') or [] if x['trait_type'] == 'Card ID'), None)
-            if cid in index: held[owner][index[cid]] += 1
-            else: hidden[owner] += 1      # still face down
-        if len(items) < 1000: break
-        page += 1
-    if not held: sys.exit('no cards came back; keeping the old file')
+    held, hidden = collections.defaultdict(collections.Counter), collections.Counter()
+    for a in group(k, CARDS):
+        if a.get('burnt'): continue
+        owner = a['ownership']['owner']
+        cid = next((x['value'] for x in a['content']['metadata'].get('attributes') or [] if x['trait_type'] == 'Card ID'), None)
+        if cid in index: held[owner][index[cid]] += 1
+        else: hidden[owner] += 1      # still face down
+    if not held: sys.exit('no cards came back; keeping the old files')
     wallets = {w: {'hidden': hidden[w], 'cards': {str(i): n for i, n in sorted(held[w].items())}} for w in sorted(set(held) | set(hidden))}
     return {'generated': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'wallets': wallets}
+
+
+def save(name, data):
+    path = os.path.join(ROOT, 'docs', name)
+    with open(path + '.tmp', 'w', encoding='utf-8', newline='\n') as f: json.dump(data, f, separators=(',', ':'))
+    os.replace(path + '.tmp', path)
 
 
 def git(*a): return subprocess.run(['git', *a], cwd=ROOT, check=True, capture_output=True, text=True).stdout
@@ -73,10 +102,11 @@ def check(k):
 if __name__ == '__main__':
     k = key()
     if '--check' in sys.argv: check(k); sys.exit()
-    data = build(k)
-    with open(OUT + '.tmp', 'w', encoding='utf-8', newline='\n') as f: json.dump(data, f, separators=(',', ':'))
-    os.replace(OUT + '.tmp', OUT)
-    print(len(data['wallets']), 'wallets,', sum(sum(w['cards'].values()) for w in data['wallets'].values()), 'revealed,', sum(w['hidden'] for w in data['wallets'].values()), 'face down')
+    data, sold = build(k), packs(k)
+    W = data['wallets'].values()
+    stats = {'generated': data['generated'], 'packs': sold, 'wallets': len(W), 'revealed': sum(sum(w['cards'].values()) for w in W), 'faceDown': sum(w['hidden'] for w in W)}
+    save('data.json', data); save('packs.json', stats)
+    print(stats['wallets'], 'wallets,', stats['revealed'], 'cards revealed,', stats['faceDown'], 'face down,', sum(p['minted'] for p in sold), 'packs minted')
     check(k)
     if '--push' in sys.argv:
-        git('commit', '-m', 'Update card data', '--', 'docs/data.json'); git('push'); print('pushed')
+        git('commit', '-m', 'Update card data', '--', 'docs/data.json', 'docs/packs.json'); git('push'); print('pushed')

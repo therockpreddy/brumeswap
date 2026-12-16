@@ -18,9 +18,10 @@ Solana → update.py → docs/data.json → GitHub Pages → docs/match.js in th
 
 | File | What it does |
 |---|---|
-| `update.py` | Reads every revealed card and its owner, and writes `docs/data.json`. Uses only the Python standard library |
+| `update.py` | Reads every revealed card and its owner, and writes `docs/data.json`. Counts packs and writes `docs/packs.json`. Uses only the Python standard library |
 | `docs/match.js` | The matching rules, with no page code, so you can reuse them elsewhere |
 | `docs/index.html` | The page: layout, styles and interface |
+| `docs/stats.html` | Pack stats: how many of each pack are minted, opened and left |
 | `docs/cards.json` | The 300 cards: ID, name, prisma (as `color`), type and print run |
 | `docs/cards.webp` | Card pictures in one image, 20 across and 15 down, 140×196 pixels each, in the same order as `cards.json` |
 | `match.test.js` | Tests for the matching rules, including a run against the current data |
@@ -31,6 +32,8 @@ Solana → update.py → docs/data.json → GitHub Pages → docs/match.js in th
 ```json
 { "generated": "2026-12-16T13:00:00Z", "wallets": { "<address>": { "hidden": 0, "cards": { "5": 2, "87": 1 } } } }
 ```
+
+`packs.json` has the pack counts. `total` is an estimate: the number of cards set aside on chain for that pack, divided by six. Packs the developers minted and burned before launch are left out.
 
 ## How trades are suggested
 

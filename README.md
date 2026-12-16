@@ -24,7 +24,7 @@ Solana → update.py → docs/data.json → GitHub Pages → docs/match.js in th
 | `docs/cards.json` | The 300 cards: ID, name, prisma (as `color`), type and print run |
 | `docs/cards.webp` | Card pictures in one image, 20 across and 15 down, 140×196 pixels each, in the same order as `cards.json` |
 | `match.test.js` | Tests for the matching rules, including a run against the current data |
-| `.github/workflows/site.yml` | Refreshes the data about every 15 minutes, runs the tests and publishes the site |
+| `.github/workflows/site.yml` | Refreshes the data about every 5 minutes, runs the tests and publishes the site |
 
 `data.json` looks like this. The numbers inside `cards` are positions in `cards.json`, counting from 0, followed by how many copies the wallet holds. `hidden` counts cards that are still face down.
 

@@ -9,3 +9,4 @@ wallet*
 __pycache__/
 node_modules/
 *.log
+*token*

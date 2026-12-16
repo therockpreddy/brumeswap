@@ -65,7 +65,7 @@ def check(k):
     bad = []
     for name in git('ls-files', '--cached', '--others', '--exclude-standard').splitlines():
         with open(os.path.join(ROOT, name), 'rb') as f: text = f.read().decode('latin-1')
-        if any(t.lower() in text.lower() for t in terms) or re.search(r'api-key=[0-9a-f]{8}-|PRIVATE KEY-----\n', text): bad.append(name)
+        if any(t.lower() in text.lower() for t in terms) or re.search(r'github_pat_\w{20}|gh[pous]_\w{20}|api-key=[0-9a-f]{8}-|PRIVATE KEY-----\n', text): bad.append(name)
     if bad: sys.exit('STOPPED: possible secret or private detail in ' + ', '.join(bad))
     print('secret check passed')
 

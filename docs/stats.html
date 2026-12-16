@@ -31,7 +31,7 @@ try{const r=await fetch('packs.json',{cache:'no-cache'});if(!r.ok)throw Error(r.
  $('lead').textContent=`${n(T.minted)} packs minted, about ${pc(T)}% of the estimated supply. ${cap(by[0].type)} is furthest along, with about ${n(left(by[0]))} left.`;
  $('rows').replaceChildren(...by.map(p=>{const b=el('div',{className:'bar',title:`${cap(p.type)}: ${n(p.opened)} opened, ${n(p.minted-p.opened)} sealed, about ${n(left(p))} left`},part(p.opened/p.total,p.type),part((p.minted-p.opened)/p.total,p.type));return el('div',{className:'row'},el('b',{textContent:cap(p.type)}),b,el('span',{textContent:`${pc(p)}% minted, ${n(left(p))} left`}))}));
  $('tb').replaceChildren(...[...by,T].map(p=>el('tr',{},...[cap(p.type),n(p.minted),n(p.opened),n(p.minted-p.opened),n(p===T?sum(P.map(q=>({l:left(q)})),'l'):left(p))].map(t=>el('td',{textContent:t})))));
- $('cards').textContent=`${n(D.revealed)} cards are revealed and ${n(D.faceDown)} are still face down, across ${n(D.wallets)} wallets.`;
+ $('cards').textContent=`${n(D.revealed)} cards are revealed and ${n(D.faceDown)} are still face down, across ${n(D.wallets)} wallets.${D.listed?` ${n(D.listed)} of those cards ${D.listed===1?'is':'are'} listed for sale.`:''}`;
  $('age').textContent=`Last read from the Solana blockchain on ${new Date(D.generated).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'})}, shown in your time zone.`;
 }catch(e){console.error(e);$('lead').textContent='The pack counts didn’t load. Reload the page to try again.'}
 </script></body></html>

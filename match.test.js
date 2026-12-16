@@ -59,3 +59,11 @@ test('live data: showing every wallet leaves nobody out', () => {
     assert.equal(new Set(all.map(x => x.address)).size, Object.keys(W).filter(a => a !== me && Object.keys(W[a].cards).length).length);
   }
 });
+test('live data: marketplaces are never treated as players', () => {
+  const D = JSON.parse(fs.readFileSync('docs/data.json')), names = JSON.parse(fs.readFileSync('docs/names.json'));
+  for (const [a, x] of Object.entries(names)) { assert.ok(isAddress(a) && x.name); if (x.market && D.listed) assert.ok(!D.wallets[a]); }
+  for (const x of D.listed || []) {
+    assert.ok(isAddress(x.id) && ['Magic Eden', 'Tensor'].includes(x.market));
+    assert.ok(x.card === null || (x.card >= 0 && x.card < 300)); assert.ok(x.price === undefined || (x.price > 0 && isAddress(x.seller)));
+  }
+});

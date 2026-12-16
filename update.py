@@ -21,6 +21,9 @@ PACKS = {
     'splendor': ('Cqc7P9hVorcpnYFgonAsuNa5vvdqndDnBx8vNMgMMBti', 1037, 1),
 }
 
+TENSOR = 'TCMPhJdwDryooaGtiocG1u3xcYbRpiJzb283XfCZsDp'  # Tensor's program; it would hold each listed card in its own account
+LISTINGS = 'https://api-mainnet.magiceden.dev/v2/collections/myths_of_brume/listings?limit=100&offset='
+
 
 def key():
     k = os.environ.get('HELIUS_KEY')
@@ -61,19 +64,50 @@ def packs(k):
     return out
 
 
+def prices():
+    """Magic Eden's asking prices and sellers by card address. Optional: listings still show without them."""
+    out = {}
+    try:
+        for offset in range(0, 2000, 100):
+            req = urllib.request.Request(LISTINGS + str(offset), headers={'User-Agent': 'brumeswap'})
+            rows = json.load(urllib.request.urlopen(req, timeout=20))
+            for x in rows:
+                price, seller = x.get('price'), x.get('seller')
+                if type(price) in (int, float) and price > 0 and re.fullmatch('[1-9A-HJ-NP-Za-km-z]{32,44}', str(seller)):
+                    out[x['tokenMint']] = {'price': price, 'seller': seller}
+            if len(rows) < 100: break
+            time.sleep(0.6)      # they allow two calls a second
+    except Exception as e: print('no Magic Eden prices this time:', type(e).__name__)
+    return out
+
+
+def markets(k, owners):
+    """Which card-holding accounts belong to a marketplace and not a player."""
+    with open(os.path.join(ROOT, 'docs', 'names.json'), encoding='utf-8') as f:
+        out = {a: x['name'] for a, x in json.load(f).items() if x.get('market')}
+    owners = sorted(owners)
+    for i in range(0, len(owners), 100):
+        found = rpc(k, 'getMultipleAccounts', [owners[i:i + 100], {'encoding': 'base64', 'dataSlice': {'offset': 0, 'length': 0}}])['value']
+        out.update({a: 'Tensor' for a, v in zip(owners[i:i + 100], found) if v and v['owner'] == TENSOR})
+    return out
+
+
 def build(k):
     with open(os.path.join(ROOT, 'docs', 'cards.json'), encoding='utf-8') as f:
         index = {c['id']: i for i, c in enumerate(json.load(f))}
     held, hidden = collections.defaultdict(collections.Counter), collections.Counter()
-    for a in group(k, CARDS):
-        if a.get('burnt'): continue
+    live, listed = [a for a in group(k, CARDS) if not a.get('burnt')], []
+    market, price = markets(k, {a['ownership']['owner'] for a in live}), prices()
+    for a in live:
         owner = a['ownership']['owner']
         cid = next((x['value'] for x in a['content']['metadata'].get('attributes') or [] if x['trait_type'] == 'Card ID'), None)
-        if cid in index: held[owner][index[cid]] += 1
+        if owner in market:           # for sale, so not in a player's wallet
+            listed.append({'card': index.get(cid), 'id': a['id'], 'market': market[owner], **price.get(a['id'], {})})
+        elif cid in index: held[owner][index[cid]] += 1
         else: hidden[owner] += 1      # still face down
     if not held: sys.exit('no cards came back; keeping the old files')
     wallets = {w: {'hidden': hidden[w], 'cards': {str(i): n for i, n in sorted(held[w].items())}} for w in sorted(set(held) | set(hidden))}
-    return {'generated': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'wallets': wallets}
+    return {'generated': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'wallets': wallets, 'listed': sorted(listed, key=lambda x: x['id'])}
 
 
 def save(name, data):
@@ -104,9 +138,11 @@ if __name__ == '__main__':
     if '--check' in sys.argv: check(k); sys.exit()
     data, sold = build(k), packs(k)
     W = data['wallets'].values()
-    stats = {'generated': data['generated'], 'packs': sold, 'wallets': len(W), 'revealed': sum(sum(w['cards'].values()) for w in W), 'faceDown': sum(w['hidden'] for w in W)}
+    stats = {'generated': data['generated'], 'packs': sold, 'wallets': len(W), 'listed': len(data['listed']),
+             'revealed': sum(sum(w['cards'].values()) for w in W) + sum(x['card'] is not None for x in data['listed']),
+             'faceDown': sum(w['hidden'] for w in W) + sum(x['card'] is None for x in data['listed'])}
     save('data.json', data); save('packs.json', stats)
-    print(stats['wallets'], 'wallets,', stats['revealed'], 'cards revealed,', stats['faceDown'], 'face down,', sum(p['minted'] for p in sold), 'packs minted')
+    print(stats['wallets'], 'wallets,', stats['revealed'], 'cards revealed,', stats['faceDown'], 'face down,', stats['listed'], 'for sale,', sum(p['minted'] for p in sold), 'packs minted')
     check(k)
     if '--push' in sys.argv:
         git('commit', '-m', 'Update card data', '--', 'docs/data.json', 'docs/packs.json'); git('push'); print('pushed')

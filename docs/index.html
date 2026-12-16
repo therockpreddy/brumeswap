@@ -74,6 +74,7 @@ footer{background:var(--dusk);color:#e3e0ee;padding-block:32px 44px;font-size:15
 .hold h4{margin:0;font-size:19px;line-height:1.3}.hold h4 span{font-weight:400}.hold p{font-size:15px;line-height:1.45}.hold .mix{display:flex;gap:2px;height:10px;margin:12px 0 5px;max-width:340px}.mix i{background:var(--c)}
 .back div{display:flex;gap:6px;margin-top:8px}.back i{width:58px;aspect-ratio:140/196;background:url(cards.webp) 0 0/2000% 1500%}
 .back{grid-column:3;grid-row:1/3}.hand{grid-row:1/3}.row{grid-template-rows:auto 1fr}.acts{grid-column:2;display:flex;flex-wrap:wrap;gap:8px}.acts button:not(.go){background:none}.acts button[aria-expanded=true]{background:var(--dusk);color:#fff}
+.shop{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:inherit;text-underline-offset:4px}
 .look{background:var(--dusk);color:#f3f1f7;padding:18px 20px 22px;margin-top:16px}.look :focus-visible{outline-color:#f2d98b}.look p+p{margin-top:6px}.look .soft{color:#d3d0e2}.look .full{overflow-wrap:anywhere}
 .look .chips{margin:14px 0 16px}.look .chips button{background:none;color:inherit;border-color:#a59fc6}.look .chips button[aria-pressed=true]{background:var(--pale);color:var(--ink);border-color:var(--pale)}
 .look .wall{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:18px 12px}.look .more{margin-top:18px;background:none;color:inherit;border-color:#a59fc6}
@@ -100,7 +101,7 @@ footer{background:var(--dusk);color:#e3e0ee;padding-block:32px 44px;font-size:15
 
 <section class="find" id="find"><div class="in"><h2 id="fh">Look up a card</h2><p class="soft" id="fp"></p>
 <div class="chips" id="fc" role="group" aria-label="Filter by prisma"></div>
-<div class="bar"><input type="search" id="q" placeholder="Card name" aria-label="Card name"><select id="ft" aria-label="Filter by card type"></select><label class="check" id="ml" hidden><input type="checkbox" id="miss" checked> Only cards I need</label></div>
+<div class="bar"><input type="search" id="q" placeholder="Card name" aria-label="Card name"><select id="ft" aria-label="Filter by card type"></select><label class="check" id="ml" hidden><input type="checkbox" id="miss" checked> Only cards I need</label><label class="check"><input type="checkbox" id="fs"> For sale</label></div>
 <p class="soft" id="fn" role="status" style="margin-bottom:14px"></p><div class="wall" id="wall"></div><p style="margin-top:22px"><button id="more">Show more cards</button></p></div></section>
 
 <section id="holders" aria-labelledby="hn" hidden><div class="in"><button class="text" type="button" id="hb">Back to card lookup</button>
@@ -112,6 +113,7 @@ footer{background:var(--dusk);color:#e3e0ee;padding-block:32px 44px;font-size:15
 import {COLORS,tally,guessColors,plan,partners,suggest,balance,isAddress,holders,ask,others,COPIES} from './match.js';
 const $=i=>document.getElementById(i),cap=s=>s[0].toUpperCase()+s.slice(1),short=a=>a.slice(0,4)+'…'+a.slice(-4),n=(x,w)=>`${x.toLocaleString()} ${w}${x===1?'':'s'}`;
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a==='css'?e.style.cssText=v:a in e?e[a]=v:e.setAttribute(a,v);e.append(...k);return e};
+let NAMES={};const who=a=>Object.hasOwn(NAMES,a)?NAMES[a].name:short(a),sale=i=>(D.listed||[]).filter(x=>x.card===i).sort((a,b)=>(a.price??1e9)-(b.price??1e9)),SHOP={'Magic Eden':'https://magiceden.io/item-details/',Tensor:'https://www.tensor.trade/item/'};
 let at={card:null,holder:null,trade:false},linked=false,pending=null,asked=null,drafts=new Map(),every={card:true,none:false},when='',C=[],D,me=null,cols=[],mine,P=[],cur=null,must=null,give={},get={},shown=24,hue='';
 
 /* the header: the first pair of cards in the suggested swap trade places */
@@ -130,7 +132,7 @@ function refresh(keep){
  if(must!=null){P=P.map(p=>ask(C,D.wallets,me,mine,p.address,must));for(const h of holders(C,D.wallets,must,me,mine))if(!h.spare&&(every.card||h.address===asked))P.push(ask(C,D.wallets,me,mine,h.address,must))}
  else if(every.none)P=P.concat(others(C,D.wallets,me,mine,P));
  $('all').checked=must!=null?every.card:every.none;$('alt').textContent=must!=null?'Show every holder, even if they’re probably keeping it':'Show every wallet, even with no two-way trade';
- $('sum').textContent=`${short(me)} has ${n(t.total,'card')}`;
+ $('sum').textContent=`${who(me)} has ${n(t.total,'card')}`;
  $('sub').textContent=(cols.length?'We keep up to 4 of each card in your prisma, and treat the rest as spare.':'We keep one of each card, and treat duplicates as spare.')+(h.hidden?` ${n(h.hidden,'card')} still face down.`:'')+` Updated ${when}.`;
  chips();$('filter').hidden=must==null;
  if(must!=null)$('filter').replaceChildren(`Showing who holds ${C[must].name}. `,el('button',{className:'text',type:'button',textContent:'Clear this card',onclick:()=>visit({card:null},'mine')}));
@@ -140,7 +142,7 @@ function refresh(keep){
  cur=(keep&&P.find(p=>p.address===keep))||P[0]||null;list();pick(cur);wall()}
 const off=p=>p.stretch||p.oneWay;
 function list(){$('list').replaceChildren(...P.flatMap((p,j)=>[...(off(p)&&(!j||!off(P[j-1]))?[el('li',{className:'split',textContent:p.stretch?'Probably keeping it':'No two-way trade'})]:[]),
- el('li',{},el('button',{type:'button','aria-current':String(p===cur),onclick:()=>{cur=p;if(must!=null){asked=at.holder=p.address;remember()}const y=$('list').scrollTop;list();$('list').scrollTop=y;$('list').querySelector('[aria-current=true]').focus({preventScroll:true});pick(p);if(innerWidth<861)$('table').scrollIntoView({block:'start'})}},el('b',{textContent:short(p.address)}),el('span',{textContent:lean(p.colors)}),
+ el('li',{},el('button',{type:'button','aria-current':String(p===cur),onclick:()=>{cur=p;if(must!=null){asked=at.holder=p.address;remember()}const y=$('list').scrollTop;list();$('list').scrollTop=y;$('list').querySelector('[aria-current=true]').focus({preventScroll:true});pick(p);if(innerWidth<861)$('table').scrollIntoView({block:'start'})}},el('b',{textContent:who(p.address)}),el('span',{textContent:lean(p.colors)}),
   el('span',{textContent:p.stretch?`Holds ${D.wallets[p.address].cards[must]}, probably keeping it. You can still ask.`:p.oneWay?`Has ${p.get.count||'none'} you need, needs ${p.give.count||'none'} of yours`:(must!=null?`May spare ${C[must].name}. Needs ${p.give.count||'none'} of yours`:`Has ${p.get.count} you need, needs ${p.give.count} of yours`)})))]));
  const b=$('list').querySelector('[aria-current=true]');if(b&&b.parentNode.offsetTop-$('list').offsetTop+b.offsetHeight>$('list').clientHeight+$('list').scrollTop)$('list').scrollTop=b.parentNode.offsetTop-$('list').offsetTop-60}
 const draft=()=>`${me} ${cur.address} ${must}`;
@@ -149,7 +151,7 @@ function pick(p,fresh){$('table').hidden=!p;if(!p)return;const d=fresh?null:draf
 function side(box,f,sel){const k=Object.keys(f.cards).map(Number).sort((a,b)=>(b===must)-(a===must)||(C[a].type==='Sun')-(C[b].type==='Sun')||C[a].copies-C[b].copies||a-b),at=$(box).scrollTop;
  $(box).replaceChildren(...k.map(i=>{const m=f.cards[i],q=sel[i]||0;return tile(i,(q?`${q} of ${m} in offer`:(box==='get'&&cur.stretch&&i===must?`${m} held, probably not spare`:`${m} available`))+`, print run ${C[i].copies}`,q,()=>{if(q>=m)delete sel[i];else sel[i]=q+1;table();$(box).children[k.indexOf(i)].focus()})}));$(box).scrollTop=at}
 const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
-function table(){drafts.set(draft(),{give,get});$('pt').textContent=`Trade with ${short(cur.address)}`;$('pa').textContent=lean(cur.colors)+', judging by their cards';
+function table(){drafts.set(draft(),{give,get});$('pt').textContent=`Trade with ${who(cur.address)}`;$('pa').textContent=lean(cur.colors)+', judging by their cards';
  $('gn').textContent=cur.give.count?'Your spares that they may want. Select a card to add it.':cur.loose&&Object.keys(cur.give.cards).length?'None of your spares fit what they seem to need, so here are all of them. Select a card to add it.':'None of your spares fit what they seem to need.';$('tn').textContent=cur.stretch?`They seem to be keeping ${C[must].name}, so this is a bigger ask. You can still make an offer.`:cur.get.count?'Their likely spares that you need. Select a card to add it.':'They have nothing spare that you need.';side('give',cur.give,give);side('get',cur.get,get);
  const a=sum(give),b=sum(get);const bal=balance(C,get,give);$('deal').textContent=a||b?`You give ${a} and get ${b}.`+(bal?{even:' Even by rarity.',you:' Favors you by rarity.',them:' Favors them by rarity.'}[bal]:''):'Select cards to build an offer';$('copy').disabled=!(a||b);$('even').disabled=!cur.even}
 async function copy(b,t){const was=b.dataset.t??=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{b.textContent='Copying was blocked'}setTimeout(()=>b.textContent=was,1800)}
@@ -162,20 +164,20 @@ const TYPES=[['','All types'],['Entity','Entities'],...ENT.map(x=>[x,`Entities: 
 $('ft').append(...TYPES.map(([v,t])=>el('option',{value:v,textContent:t})));
 function hues(){$('fc').replaceChildren(...[['','All prisma'],...COLORS.map(k=>[k,cap(k)]),['none','No prisma']].map(([k,t])=>{const b=el('button',{type:'button','aria-pressed':String(hue===k),onclick:()=>{hue=k;shown=24;hues();wall();$('fc').children[['',...COLORS,'none'].indexOf(k)].focus()}});if(k)b.append(el('i',{css:`--c:var(--${k})`}));b.append(t);return b}))}
 hues();
-function reset(){$('q').value='';$('ft').value='';hue='';$('miss').checked=false;shown=24;hues();wall()}
+function reset(){$('q').value='';$('ft').value='';hue='';$('miss').checked=$('fs').checked=false;shown=24;hues();wall()}
 function wall(){const ty=$('ft').value;const t=$('q').value.trim().toLowerCase(),need=me&&$('miss').checked;$('ml').hidden=!me;
  $('fh').textContent=need?'Cards you need':'Look up a card';$('fp').textContent=me?'Select a card to see who holds it, who may spare it and what they may want back.':'Select a card to see who holds it and what they may want back. Enter your wallet above to match your own spares.';
- const held=i=>Object.values(D.wallets).reduce((s,w)=>s+(w.cards[i]||0),0),inW=i=>{const k=Object.values(D.wallets).filter(w=>w.cards[i]).length;return`${n(held(i),'copy').replace('copys','copies')} in ${n(k,'wallet')}`},k=C.map((c,i)=>i).filter(i=>(!t||C[i].name.toLowerCase().includes(t))&&(!need||mine.want[i])&&(!hue||C[i].color===hue)&&(!ty||kind(C[i])===ty||C[i].type===ty)).sort((a,b)=>C[a].copies-C[b].copies||held(a)-held(b));
+ const held=i=>Object.values(D.wallets).reduce((s,w)=>s+(w.cards[i]||0),0),inW=i=>{const k=Object.values(D.wallets).filter(w=>w.cards[i]).length;return`${n(held(i),'copy').replace('copys','copies')} in ${n(k,'wallet')}${sale(i).length?`, ${sale(i).length} for sale`:''}`},k=C.map((c,i)=>i).filter(i=>(!t||C[i].name.toLowerCase().includes(t))&&(!$('fs').checked||sale(i).length)&&(!need||mine.want[i])&&(!hue||C[i].color===hue)&&(!ty||kind(C[i])===ty||C[i].type===ty)).sort((a,b)=>C[a].copies-C[b].copies||held(a)-held(b));
  $('wall').replaceChildren(...k.slice(0,shown).map(i=>{const y=me?D.wallets[me].cards[i]||0:0;const b=tile(i,me?`You have ${y}. ${inW(i)}`:inW(i),false,()=>visit({card:i}),`${inW(i)}${me?`, you have ${y}`:''}. See who holds it`);b.id='card'+i;return b}));
  $('fn').textContent=k.length?n(k.length,need?'card you need':'card').replace('card you needs','cards you need'):need?'None of the cards you need match. ':'No cards match. ';if(!k.length)$('fn').append(el('button',{className:'text',type:'button',textContent:'Show all cards',css:'min-height:0',onclick:reset}));$('more').hidden=k.length<=shown}
-$('q').oninput=$('miss').onchange=$('ft').onchange=()=>{shown=24;wall()};$('more').onclick=()=>{shown+=48;wall()};
+$('q').oninput=$('fs').onchange=$('miss').onchange=$('ft').onchange=()=>{shown=24;wall()};$('more').onclick=()=>{shown+=48;wall()};
 
 const go=id=>$(id).scrollIntoView({block:'start'});$('goT').onclick=()=>deep()?visit({card:null},'mine'):go('mine');$('goC').onclick=()=>{if(deep())visit({card:null},'find');else go('find');$('q').focus({preventScroll:true})};
 function open(a){if(!D)return;
  if(!isAddress(a)){$('say').textContent='That isn’t a Solana address. It should be 32 to 44 letters and numbers.';return}
  const w=D.wallets[a];if(!w||!Object.keys(w.cards).length){$('say').textContent=w?'This wallet’s cards are all still face down. Reveal them in the game, then check back after the next update.':'No Myths of Brume cards in this wallet as of the last update. Unopened packs don’t count.';return}
  me=a;cols=guessColors(C,w.cards);must=asked=null;drafts.clear();if(at.trade)at={card:null,holder:null,trade:false};$('say').textContent='';$('mine').hidden=$('nav').hidden=false;refresh();$('say').textContent=P.length?`Found ${n(P.length,'possible trade partner')}.`:'';const gi=Object.keys(give)[0],ge=Object.keys(get)[0];if(P.length&&gi&&ge&&!deep())cross(+gi,+ge);
- remember();if(!deep())return;const h=pending;pending=null;$('say').textContent=`Showing what ${short(me)} could offer.`;
+ remember();if(!deep())return;const h=pending;pending=null;$('say').textContent=`Showing what ${who(me)} could offer.`;
  if(h&&h!==me)visit({card:at.card,holder:h,trade:true});else{if(at.holder===me)at.holder=null;render()}}
 $('f').onsubmit=e=>{e.preventDefault();open($('w').value.trim())};
 
@@ -226,10 +228,10 @@ function wants(h,i){const k=(h.even.length?h.even:h.back).slice(0,3),nm=list2([.
   return h.even.length?[k,`From you, they may want ${nm}. ${k.length===1&&C[k[0]].type!=='Sun'?'It has':'They have'} ${same?'the same':'a similar'} print run.`]:[k.slice(0,1),`The closest of your spares they may want is ${C[k[0]].name}. Its print run is ${C[k[0]].copies}, against ${pr} for this card.`]}
  return k.length?[k,`In return they may want cards like ${nm}${h.even.length?`, with ${same?'the same':'a similar'} print run`:''}.`]:[[],'We can’t see anything they’re clearly short of.']}
 
-function people(){const i=at.card,c=C[i],H=holders(C,D.wallets,i,me,me?mine:undefined),y=me?D.wallets[me].cards[i]||0:0,
+function people(){const i=at.card,S=sale(i),c=C[i],H=holders(C,D.wallets,i,me,me?mine:undefined),y=me?D.wallets[me].cards[i]||0:0,
   all=H.reduce((s,h)=>s+h.count,y),sp=H.filter(h=>h.spare).length,w=H.length+(y?1:0);
  $('ha').style.backgroundPosition=art(i);$('hn').textContent=c.name;$('hk').textContent=`${c.color==='none'?'No prisma':cap(c.color)}, ${c.type.replace(', ',' ').toLowerCase()}. ${c.id}, print run ${c.copies}.`;
- $('hs').textContent=!w?'Nobody holds a revealed copy right now.':`${all===1?'1 revealed copy':`${all} revealed copies`} in ${n(w,'wallet')}. `+(!H.length?'You’re the only one.':H.length===1?(sp?'They may be able to spare it.':H[0].fit==='unsure'?'It’s hard to say if they’d part with it.':`${y?'The other holder':'Their holder'} is probably keeping it.`.replace('Their holder','The holder')):sp===0?(H.some(h=>h.fit==='unsure')?'None look like clear spares.':'All of them are probably keeping it.'):`${sp===H.length?'All':sp} ${y?'of the others ':''}may have a copy to spare.`);
+ $('hs').textContent=!w?S.length?'No player’s wallet holds a revealed copy right now.':'Nobody holds a revealed copy right now.':`${all===1?'1 revealed copy':`${all} revealed copies`} in ${n(w,'wallet')}. `+(!H.length?'You’re the only one.':H.length===1?(sp?'They may be able to spare it.':H[0].fit==='unsure'?'It’s hard to say if they’d part with it.':`${y?'The other holder':'Their holder'} is probably keeping it.`.replace('Their holder','The holder')):sp===0?(H.some(h=>h.fit==='unsure')?'None look like clear spares.':'All of them are probably keeping it.'):`${sp===H.length?'All':sp} ${y?'of the others ':''}may have a copy to spare.`)+(S.length?` ${S.length===1?'1 copy is':`${S.length} copies are`} for sale.`:'');
  if(me){const wt=mine.want[i]||0,s=mine.spare[i]||0;$('hy').replaceChildren(`You have ${y||'none'}${c.type==='Sun'&&cols.length&&wt?`, and you may need ${wt} more ${cap(c.color)} Suns`:wt?` and may want ${y?`${wt} more`:cols.length&&c.color!=='none'?`up to ${wt}`:'one'}`:s?`, and may have ${s} to spare`:y?', which looks like enough':', and it’s outside the prisma you picked'}. We’re matching you as ${cols.length?`building ${names(cols)}`:'collecting one of each card'}. `,button('Change that',()=>visit({card:null},'mine'),'text'))}
  else $('hy').replaceChildren(button('Enter your wallet',()=>$('w').focus(),'text'),' to see what you could offer each of them.');
  $('hall').checked=every.card;$('hal').hidden=!sp||sp===H.length;
@@ -237,17 +239,22 @@ function people(){const i=at.card,c=C[i],H=holders(C,D.wallets,i,me,me?mine:unde
  const UNSURE=['unsure','Hard to say','They show too few cards to guess what they’re after.'];
  const G=me?[['even','An even swap looks possible','They may have a copy to spare, and you have something with a matching print run that they may want.'],['spare','May spare it, but nothing matches evenly','They may have a copy to spare. You could still offer more than one card, or something else they like.'],UNSURE,['using','Probably keeping it','You can still ask, but they may want a better offer before they let it go.']]
   :[['spare','May have a copy to spare','We guess this from the rest of their cards.'],UNSURE,['using','Probably keeping it','You can still ask, but they may want a better offer before they let it go.']];
- $('hl').replaceChildren(...G.map(([k,t,d])=>[V.filter(h=>h.fit===k),t,d]).filter(([x])=>x.length).map(([x,t,d])=>el('section',{className:'group'},el('h3',{textContent:t}),el('p',{className:'soft',textContent:`${n(x.length,'wallet')}. ${d}`}),el('ul',{},...x.map(h=>holder(h,i))))))}
+ $('hl').replaceChildren(...(S.length?[forSale(S,i)]:[]),...G.map(([k,t,d])=>[V.filter(h=>h.fit===k),t,d]).filter(([x])=>x.length).map(([x,t,d])=>el('section',{className:'group'},el('h3',{textContent:t}),el('p',{className:'soft',textContent:`${n(x.length,'wallet')}. ${d}`}),el('ul',{},...x.map(h=>holder(h,i))))))}
+
+function forSale(S,i){return el('section',{className:'group'},el('h3',{textContent:'For sale now'}),el('p',{className:'soft',textContent:'Prices can change or sell between updates, so check the marketplace first. Its fees may be extra.'}),
+ el('ul',{},...S.map(x=>el('li',{className:'hold'},el('div',{className:'row'},el('div',{className:'hand','aria-hidden':'true'},thumb(i)),
+  el('div',{},el('h4',{},x.price?`${x.price} SOL`:'Listed',el('span',{textContent:` on ${x.market}`})),el('p',{className:'soft',textContent:x.seller?(x.seller===me?'You listed this one.':`Listed by ${who(x.seller)}.`):'We couldn’t read the price this time.'})),
+  el('div',{className:'acts'},el('a',{className:'shop',href:SHOP[x.market]+x.id,target:'_blank',rel:'noopener',textContent:`See it on ${x.market}`})))))))}
 
 function holder(h,i){const kept=h.count-h.spare,up=Math.min(h.spare,Math.max(3,6-kept)),lo=Math.min(kept,6-up),more=h.count-up-lo,[k,say]=wants(h,i);
  const li=el('li',{className:'hold',id:'h-'+h.address}),box=el('div',{className:'look',id:'l-'+h.address,hidden:true}),
   b=button('See their cards',()=>{const on=box.hidden;box.hidden=!on;b.setAttribute('aria-expanded',on);b.textContent=on?'Hide their cards':'See their cards';if(on)look(box,h);at.holder=on?h.address:at.holder===h.address?null:at.holder;remember()},'',{'aria-expanded':'false','aria-controls':box.id});
- b.setAttribute('aria-description',`Wallet ${short(h.address)}`);
- const tr=button(h.spare||h.fit==='unsure'?'Build a trade':'Ask anyway',()=>{if(me){visit({card:i,holder:h.address,trade:true});return}pending=h.address;$('say').textContent=`Enter your wallet to build a trade with ${short(h.address)}.`;$('w').focus()},h.spare&&h.fit!=='unsure'?'go':'',{'aria-description':`With wallet ${short(h.address)}`});
+ b.setAttribute('aria-description',`Wallet ${who(h.address)}`);
+ const tr=button(h.spare||h.fit==='unsure'?'Build a trade':'Ask anyway',()=>{if(me){visit({card:i,holder:h.address,trade:true});return}pending=h.address;$('say').textContent=`Enter your wallet to build a trade with ${who(h.address)}.`;$('w').focus()},h.spare&&h.fit!=='unsure'?'go':'',{'aria-description':`With wallet ${who(h.address)}`});
  const mix=[...COLORS,'none'].filter(x=>h.tally[x]);
  li.append(el('div',{className:'row'},
   el('div',{className:'hand','aria-hidden':'true'},...Array.from({length:lo},()=>thumb(i,'kept')),...Array.from({length:up},()=>thumb(i,'up')),...(more?[el('b',{textContent:`+${more}`})]:[])),
-  el('div',{},el('h4',{},short(h.address),el('span',{textContent:h.spare?`, holds ${h.count}, may spare ${h.spare}`:`, holds ${h.count}`})),el('p',{textContent:because(h,i)}),
+  el('div',{},el('h4',{},who(h.address),el('span',{textContent:h.spare?`, holds ${h.count}, may spare ${h.spare}`:`, holds ${h.count}`})),el('p',{textContent:because(h,i)}),
    el('div',{className:'mix','aria-hidden':'true'},...mix.map(x=>el('i',{css:`--c:var(--${x});flex:${h.tally[x]}`}))),el('p',{className:'soft',textContent:makeup(h)})),
   el('div',{className:'back'},el('p',{textContent:say}),...(k.length?[el('div',{'aria-hidden':'true'},...k.map(x=>thumb(x)))]:[])),
   el('div',{className:'acts'},tr,b)),box);
@@ -271,7 +278,7 @@ function look(box,h){const held=D.wallets[h.address].cards,ids=Object.keys(held)
   wallEl.replaceChildren(...k.slice(0,show).map(x=>{const b=tile(x,note(x),false,()=>visit({card:x}),`${note(x)}. See who holds it`);if(x===at.card)b.setAttribute('data-on','');return b}));none.textContent=k.length?'Select a card to see everyone who holds it.':'Nothing here that we can see.';m.hidden=k.length<=show};
  box.replaceChildren(el('p',{className:'full'},h.address+' ',cp),el('p',{textContent:`They hold ${list2(many)}. By prisma: ${list2([...COLORS,'none'].filter(x=>h.tally[x]).map(x=>`${x==='none'?'no prisma':cap(x)} ${h.tally[x]}`))}.`}),...(top.length?[el('p',{textContent:`Most copies: ${list2(top)}. That can hint at a deck.`})]:[]),tabs,none,wallEl,m);none.style.marginBottom='12px';draw()}
 
-try{const j=async f=>{const r=await fetch(f,{cache:'no-cache'});if(!r.ok)throw 0;return r.json()};[C,D]=await Promise.all([j('cards.json'),j('data.json')]);
+try{const j=async f=>{const r=await fetch(f,{cache:'no-cache'});if(!r.ok)throw 0;return r.json()};[C,D,NAMES]=await Promise.all([j('cards.json'),j('data.json'),j('names.json').catch(()=>({}))]);
  const W=Object.values(D.wallets),c=W.reduce((s,w)=>s+sum(w.cards),0);when=new Date(D.generated).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});$('age').textContent=`Cards last read from the Solana blockchain on ${when}, shown in your time zone.`;
  $('say').textContent='';$('say').append(`${c.toLocaleString()} revealed cards in ${W.length} wallets, updated ${when}. `,el('button',{className:'text',type:'button',textContent:'Try an example wallet',css:'min-height:0',onclick:()=>{const k=Object.keys(D.wallets).filter(a=>sum(D.wallets[a].cards)>=24),a=k[Math.floor(Math.random()*k.length)];$('w').value=a;open(a)}}));
  wall();start(history.state?.brume?history.state:null)

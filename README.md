@@ -23,6 +23,7 @@ Solana → update.py → docs/data.json → GitHub Pages → docs/match.js in th
 | `docs/index.html` | The page: layout, styles and interface |
 | `docs/stats.html` | Pack stats: how many of each pack are minted, opened and left |
 | `docs/cards.json` | The 300 cards: ID, name, prisma (as `color`), type and print run |
+| `docs/names.json` | Names to show instead of a wallet address. `"market": true` marks a marketplace's holding account, whose cards are shown as for sale and left out of trades |
 | `docs/cards.webp` | Card pictures in one image, 20 across and 15 down, 140×196 pixels each, in the same order as `cards.json` |
 | `match.test.js` | Tests for the matching rules, including a run against the current data |
 | `.github/workflows/site.yml` | Refreshes the data about every 5 minutes, runs the tests and publishes the site |
@@ -32,6 +33,8 @@ Solana → update.py → docs/data.json → GitHub Pages → docs/match.js in th
 ```json
 { "generated": "2026-12-16T13:00:00Z", "wallets": { "<address>": { "hidden": 0, "cards": { "5": 2, "87": 1 } } } }
 ```
+
+`listed` holds cards that are for sale: position in `cards.json` (`null` if face down), the card's address, the marketplace, and the price in SOL and seller when Magic Eden's public feed has them.
 
 `packs.json` has the pack counts. `total` is an estimate: the number of cards set aside on chain for that pack, divided by six. Packs the developers minted and burned before launch are left out.
 

@@ -25,6 +25,8 @@ PACKS = {
 # Packs cost 222 PX or 0.2 SOL, paid to the game's treasury. The old PX token can't buy them.
 PX = 'pxjr2q3edRsATaxgXaNYsFfYdmQwMy3HdL175SR7QY3'
 OLD_PX = 'PXLSmSBWHU8yAqNof9Ry2LPsZxHSYB4xXsBaQWUmEzV'
+# The treasury and the wallet that issued the old PX, which aren't players
+TEAM = {'DEV1e7Rej7bc8tcWhgXQdMLLFAnm7gCnroAmkc7KyVSX', 'EKx4b376L4XkzKY7eTQ2SzXBwH4NKuHHjKbCpckJQyTZ'}
 LAUNCH = 1797350400        # 15 December 2026, 16:00 UTC; anything earlier is the developers testing
 
 # Marketplace programs that hold each listed card in an account of their own
@@ -106,6 +108,15 @@ def balances(k, mint, unit):
         page += 1
 
 
+def is_person(address):
+    """False for addresses only a program can control, such as trading pools. Those are never valid ed25519 points."""
+    n, p = 0, 2**255 - 19
+    for c in address: n = n * 58 + '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'.index(c)
+    y = int.from_bytes(n.to_bytes(32, 'big'), 'little') & (2**255 - 1)
+    x2 = (y * y - 1) * pow(-121665 * pow(121666, -1, p) * y * y + 1, -1, p) % p
+    return x2 == 0 or pow(x2, (p - 1) // 2, p) == 1
+
+
 def players(k, holders):
     """Packs bought and opened and PX spent and left, by wallet. Adds only what is new to the saved counts."""
     path, old = os.path.join(ROOT, 'docs', 'players.json'), {'seen': {}, 'wallets': {}}
@@ -128,7 +139,8 @@ def players(k, holders):
         for x in filter(None, pool.map(read, todo)): count[x.pop('wallet')].update(x)
     px, legacy = balances(k, PX, 10**9), balances(k, OLD_PX, 1)
     wallets = {}
-    for w in sorted(set(holders) | {w for w, x in count.items() if x['bought'] or x['opened']}):
+    waiting = {w for w, n in px.items() if n >= 0.01 and w not in TEAM and is_person(w)}      # may have PX but no packs yet
+    for w in sorted(set(holders) | waiting | {w for w, x in count.items() if x['bought'] or x['opened']}):
         row = {'bought': count[w]['bought'], 'opened': count[w]['opened'], 'spent': round(count[w]['spent'], 2), 'px': px.get(w, 0)}
         if legacy.get(w): row['oldPx'] = legacy[w]
         wallets[w] = row
@@ -231,7 +243,7 @@ if __name__ == '__main__':
     try:      # extra, so the rest is still published if this can't be read
         who = {'generated': data['generated'], **players(k, data['wallets'])}
         bought, opened = (sum(x[f] for x in who['wallets'].values()) for f in ('bought', 'opened'))
-        print(bought, 'packs bought and', opened, 'opened by', len(who['wallets']), 'wallets')
+        print(bought, 'packs bought and', opened, 'opened;', len(who['wallets']), 'wallets with cards, packs or PX')
         if abs(bought - sum(p['minted'] for p in sold)) > 25 or abs(opened - sum(p['opened'] for p in sold)) > 25:
             print('::warning::Player counts are drifting from the pack counts. Run update.py --recount')
         save('players.json', who)

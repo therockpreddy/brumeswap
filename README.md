@@ -23,7 +23,7 @@ Solana → update.py → docs/data.json → GitHub Pages → docs/match.js in th
 | `docs/index.html` | The page: layout, styles and interface |
 | `docs/stats.html` | Pack stats: how many of each pack are minted, opened and left, and packs and PX by wallet |
 | `docs/cards.json` | The 300 cards: ID, name, prisma (as `color`), type and print run |
-| `docs/names.json` | Names to show beside a wallet address, taken from the game's leaderboard on 15 December 2026. Players can change their names, so the address is always shown too. To add, fix or remove one, open an issue or edit this file. `"market": true` marks a marketplace's holding account, whose cards are shown as for sale and left out of trades |
+| `docs/names.json` | Names to show beside a wallet address, taken from the game's leaderboard on 15 December 2026, or the main `.sol` name its owner chose, as of 16 December. Players can change their names, so the address is always shown too. To add, fix or remove one, open an issue or edit this file. `"market": true` marks a marketplace's holding account, whose cards are shown as for sale and left out of trades |
 | `docs/cards.webp` | Card pictures in one image, 20 across and 15 down, 140×196 pixels each, in the same order as `cards.json` |
 | `match.test.js` | Tests for the matching rules, including a run against the current data |
 | `.github/workflows/site.yml` | Refreshes the data about every 5 minutes, runs the tests and publishes the site |
@@ -36,7 +36,7 @@ Solana → update.py → docs/data.json → GitHub Pages → docs/match.js in th
 
 `listed` holds cards that are for sale: position in `cards.json` (`null` if face down), the card's address, the marketplace, and the price in SOL and seller when they can be read. Magic Eden prices come from its free public feed, and Tensor prices from Tensor's accounts on the blockchain. Neither needs a marketplace key.
 
-`players.json` has, for each wallet, packs `bought` and `opened`, PX `spent` on packs, and `px` left in the wallet (`oldPx` is the legacy PX token, which can't buy packs). They are counted from the pack transactions since launch. `seen` marks the last transaction counted, so each refresh only reads newer ones. `python update.py --recount` starts again from launch and takes several minutes.
+`players.json` has, for each wallet, packs `bought` and `opened`, PX `spent` on packs, and `px` left in the wallet (`oldPx` is the legacy PX token, which can't buy packs). It also lists wallets that hold PX but haven't bought a pack, leaving out trading pools and the game's own wallets. Packs are counted from the pack transactions since launch. `seen` marks the last transaction counted, so each refresh only reads newer ones. `python update.py --recount` starts again from launch and takes several minutes.
 
 `packs.json` has the pack counts. `total` is an estimate: the number of cards set aside on chain for that pack, divided by six. Packs the developers minted and burned before launch are left out.
 

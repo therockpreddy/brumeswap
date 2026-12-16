@@ -23,7 +23,7 @@ Solana → update.py → docs/data.json → GitHub Pages → docs/match.js in th
 | `docs/index.html` | The page: layout, styles and interface |
 | `docs/stats.html` | Pack stats: how many of each pack are minted, opened and left |
 | `docs/cards.json` | The 300 cards: ID, name, prisma (as `color`), type and print run |
-| `docs/names.json` | Names to show instead of a wallet address. `"market": true` marks a marketplace's holding account, whose cards are shown as for sale and left out of trades |
+| `docs/names.json` | Names to show beside a wallet address, taken from the game's leaderboard on 15 December 2026. Players can change their names, so the address is always shown too. To add, fix or remove one, open an issue or edit this file. `"market": true` marks a marketplace's holding account, whose cards are shown as for sale and left out of trades |
 | `docs/cards.webp` | Card pictures in one image, 20 across and 15 down, 140×196 pixels each, in the same order as `cards.json` |
 | `match.test.js` | Tests for the matching rules, including a run against the current data |
 | `.github/workflows/site.yml` | Refreshes the data about every 5 minutes, runs the tests and publishes the site |

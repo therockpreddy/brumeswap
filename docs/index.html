@@ -113,7 +113,7 @@ footer{background:var(--dusk);color:#e3e0ee;padding-block:32px 44px;font-size:15
 import {COLORS,tally,guessColors,plan,partners,suggest,balance,isAddress,holders,ask,others,COPIES} from './match.js';
 const $=i=>document.getElementById(i),cap=s=>s[0].toUpperCase()+s.slice(1),short=a=>a.slice(0,4)+'…'+a.slice(-4),n=(x,w)=>`${x.toLocaleString()} ${w}${x===1?'':'s'}`;
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a==='css'?e.style.cssText=v:a in e?e[a]=v:e.setAttribute(a,v);e.append(...k);return e};
-let NAMES={};const who=a=>Object.hasOwn(NAMES,a)?NAMES[a].name:short(a),sale=i=>(D.listed||[]).filter(x=>x.card===i).sort((a,b)=>(a.price??1e9)-(b.price??1e9)),SHOP={'Magic Eden':'https://magiceden.io/item-details/',Tensor:'https://www.tensor.trade/item/'};
+let NAMES={};const who=a=>Object.hasOwn(NAMES,a)?NAMES[a].market?NAMES[a].name:`${NAMES[a].name} (${short(a)})`:short(a),sale=i=>(D.listed||[]).filter(x=>x.card===i).sort((a,b)=>(a.price??1e9)-(b.price??1e9)),SHOP={'Magic Eden':'https://magiceden.io/item-details/',Tensor:'https://www.tensor.trade/item/'};
 let at={card:null,holder:null,trade:false},linked=false,pending=null,asked=null,drafts=new Map(),every={card:true,none:false},when='',C=[],D,me=null,cols=[],mine,P=[],cur=null,must=null,give={},get={},shown=24,hue='';
 
 /* the header: the first pair of cards in the suggested swap trade places */

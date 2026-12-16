@@ -63,7 +63,7 @@ footer{background:var(--dusk);color:#e3e0ee;padding-block:32px 44px;font-size:15
 /* who holds a card */
 .deep header{min-height:0;background:linear-gradient(#352f57,#57587f)}.deep #swap,.deep #mist,.deep #intro{display:none}
 .deep header .in{display:grid;grid-template-columns:1fr minmax(0,540px);gap:0 32px;align-items:end;padding-block:18px 14px}.deep h1{font-size:40px;align-self:center}.deep #say{grid-column:1/-1}
-#holders{padding-block:22px 64px}#holders h2:focus,#pt:focus{outline:none}#holders .text{min-height:44px}#holders #hy .text{min-height:0;padding-block:4px}
+#holders{padding-block:22px 64px}#holders h2:focus,#pt:focus,#fh:focus{outline:none}#holders .text{min-height:44px}#holders #hy .text{min-height:0;padding-block:4px}
 .spread{display:grid;grid-template-columns:252px minmax(0,1fr);gap:28px 44px;align-items:start;margin-top:8px}
 .subject{position:sticky;top:76px}.subject .art{width:210px;margin:0 0 16px}.subject h2{margin-bottom:8px}.subject p+p,.subject div+p{margin-top:12px}
 .group+.group{margin-top:40px}.group>p{margin-top:6px}.group ul{list-style:none;margin:14px 0 0;padding:0}
@@ -92,17 +92,17 @@ footer{background:var(--dusk);color:#e3e0ee;padding-block:32px 44px;font-size:15
 
 <main>
 <div id="mine" hidden><div class="in">
- <section class="who"><div><h2 id="sum"></h2><p class="soft" id="sub"></p></div><div><b id="cl">Which prisma are you building?</b><div class="chips" id="chips" role="group" aria-labelledby="cl"></div></div></section>
+ <section class="who"><div><h2 id="sum"></h2><p class="soft" id="sub"></p><p id="got" style="margin-top:6px"></p></div><div><b id="cl">Which prisma are you building?</b><div class="chips" id="chips" role="group" aria-labelledby="cl"></div></div></section>
  <div class="desk"><section id="partners"><h2>Trade partners</h2><div class="filter" id="filter" hidden></div><label class="check"><input type="checkbox" id="all"> <span id="alt"></span></label><p class="soft" id="none"></p><ol id="list"></ol></section>
  <section class="table" id="table" aria-label="Trade table"><div class="top"><div><h3 id="pt" tabindex="-1"></h3><p class="soft" id="pa"></p></div><div><button class="text" id="bk" hidden></button> <button class="text" id="cpw">Copy their address</button></div></div>
  <div class="sides"><div class="side"><h3>You give</h3><p class="soft" id="gn"></p><div class="grid" id="give"></div></div><div class="side"><h3>You get</h3><p class="soft" id="tn"></p><div class="grid" id="get"></div></div></div>
  <div class="offer"><p id="deal" role="status"></p><div><button id="clear">Clear</button><button id="even">Suggest a swap</button><button class="go" id="copy">Copy offer</button></div></div></section></div>
 </div></div>
 
-<section class="find" id="find"><div class="in"><h2 id="fh">Look up a card</h2><p class="soft" id="fp"></p>
+<section class="find" id="find"><div class="in"><h2 id="fh" tabindex="-1">Look up a card</h2><p class="soft" id="fp"></p>
 <div class="chips" id="fc" role="group" aria-label="Filter by prisma"></div>
-<div class="bar"><input type="search" id="q" placeholder="Card name" aria-label="Card name"><select id="ft" aria-label="Filter by card type"></select><label class="check" id="ml" hidden><input type="checkbox" id="miss" checked> Only cards I need</label><label class="check"><input type="checkbox" id="fs"> For sale</label></div>
-<p class="soft" id="fn" role="status" style="margin-bottom:14px"></p><div class="wall" id="wall"></div><p style="margin-top:22px"><button id="more">Show more cards</button></p></div></section>
+<div class="bar"><input type="search" id="q" placeholder="Card name" aria-label="Card name"><select id="ft" aria-label="Filter by card type"></select><select id="own" aria-label="Filter by what you own" hidden></select><label class="check"><input type="checkbox" id="fs"> For sale</label></div>
+<p class="soft" style="margin-bottom:14px"><span id="fn" role="status"></span> <button class="text" type="button" id="cpl" style="min-height:0" hidden>Copy this list</button></p><div class="wall" id="wall"></div><p style="margin-top:22px"><button id="more">Show more cards</button></p></div></section>
 
 <section id="holders" aria-labelledby="hn" hidden><div class="in"><button class="text" type="button" id="hb">Back to card lookup</button>
 <div class="spread"><div class="subject"><span class="art" id="ha"></span><div><h2 id="hn" tabindex="-1"></h2><p class="soft" id="hk"></p><p id="hs"></p><p id="hy"></p></div></div><div><label class="check" id="hal"><input type="checkbox" id="hall" checked> Show every holder, even if they’re probably keeping it</label><div id="hl"></div></div></div></div></section>
@@ -114,7 +114,7 @@ import {COLORS,tally,guessColors,plan,partners,suggest,balance,isAddress,holders
 const $=i=>document.getElementById(i),cap=s=>s[0].toUpperCase()+s.slice(1),short=a=>a.slice(0,4)+'…'+a.slice(-4),n=(x,w)=>`${x.toLocaleString()} ${w}${x===1?'':'s'}`;
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a==='css'?e.style.cssText=v:a in e?e[a]=v:e.setAttribute(a,v);e.append(...k);return e};
 let NAMES={};const who=a=>Object.hasOwn(NAMES,a)?NAMES[a].market?NAMES[a].name:`${NAMES[a].name} (${short(a)})`:short(a),sale=i=>(D.listed||[]).filter(x=>x.card===i).sort((a,b)=>(a.price??1e9)-(b.price??1e9)),SHOP={'Magic Eden':'https://magiceden.io/item-details/',Tensor:'https://www.tensor.trade/item/'};
-let at={card:null,holder:null,trade:false},linked=false,pending=null,asked=null,drafts=new Map(),every={card:true,none:false},when='',C=[],D,me=null,cols=[],mine,P=[],cur=null,must=null,give={},get={},shown=24,hue='';
+let at={card:null,holder:null,trade:false},linked=false,pending=null,asked=null,drafts=new Map(),every={card:true,none:false},when='',C=[],D,me=null,cols=[],mine,P=[],cur=null,must=null,give={},get={},shown=24,hue='',own='need',seen=[];
 
 /* the header: the first pair of cards in the suggested swap trade places */
 const art=i=>`${i%20/19*100}% ${Math.floor(i/20)/14*100}%`,hero=(give,get)=>{$('h1c').style.backgroundPosition=art(give);$('h2c').style.backgroundPosition=art(get)};
@@ -134,6 +134,7 @@ function refresh(keep){
  $('all').checked=must!=null?every.card:every.none;$('alt').textContent=must!=null?'Show every holder, even if they’re probably keeping it':'Show every wallet, even with no two-way trade';
  $('sum').textContent=`${who(me)} has ${n(t.total,'card')}`;
  $('sub').textContent=(cols.length?'We keep up to 4 of each card in your prisma, and treat the rest as spare.':'We keep one of each card, and treat duplicates as spare.')+(h.hidden?` ${n(h.hidden,'card')} still face down.`:'')+` Updated ${when}.`;
+ const un=C.filter((c,i)=>!h.cards[i]).length;$('got').replaceChildren(`${C.length-un} of ${C.length} different cards collected. `,...(un?[el('button',{className:'text',type:'button',textContent:`See the ${un} missing`,css:'min-height:0',onclick:()=>{reset('none');go('find');$('fh').focus({preventScroll:true})}})]:[]));
  chips();$('filter').hidden=must==null;
  if(must!=null)$('filter').replaceChildren(`Showing who holds ${C[must].name}. `,el('button',{className:'text',type:'button',textContent:'Clear this card',onclick:()=>visit({card:null},'mine')}));
  $('bk').hidden=must==null;if(must!=null)$('bk').textContent=`Back to who holds ${C[must].name}`;
@@ -164,13 +165,17 @@ const TYPES=[['','All types'],['Entity','Entities'],...ENT.map(x=>[x,`Entities: 
 $('ft').append(...TYPES.map(([v,t])=>el('option',{value:v,textContent:t})));
 function hues(){$('fc').replaceChildren(...[['','All prisma'],...COLORS.map(k=>[k,cap(k)]),['none','No prisma']].map(([k,t])=>{const b=el('button',{type:'button','aria-pressed':String(hue===k),onclick:()=>{hue=k;shown=24;hues();wall();$('fc').children[['',...COLORS,'none'].indexOf(k)].focus()}});if(k)b.append(el('i',{css:`--c:var(--${k})`}));b.append(t);return b}))}
 hues();
-function reset(){$('q').value='';$('ft').value='';hue='';$('miss').checked=$('fs').checked=false;shown=24;hues();wall()}
-function wall(){const ty=$('ft').value;const t=$('q').value.trim().toLowerCase(),need=me&&$('miss').checked;$('ml').hidden=!me;
- $('fh').textContent=need?'Cards you need':'Look up a card';$('fp').textContent=me?'Select a card to see who holds it, who may spare it and what they may want back.':'Select a card to see who holds it and what they may want back. Enter your wallet above to match your own spares.';
- const held=i=>Object.values(D.wallets).reduce((s,w)=>s+(w.cards[i]||0),0),inW=i=>{const k=Object.values(D.wallets).filter(w=>w.cards[i]).length;return`${n(held(i),'copy').replace('copys','copies')} in ${n(k,'wallet')}${sale(i).length?`, ${sale(i).length} for sale`:''}`},k=C.map((c,i)=>i).filter(i=>(!t||C[i].name.toLowerCase().includes(t))&&(!$('fs').checked||sale(i).length)&&(!need||mine.want[i])&&(!hue||C[i].color===hue)&&(!ty||kind(C[i])===ty||C[i].type===ty)).sort((a,b)=>C[a].copies-C[b].copies||held(a)-held(b));
+function reset(to='all'){own=to;$('q').value='';$('ft').value='';hue='';$('fs').checked=false;shown=24;hues();wall()}
+function wall(){const ty=$('ft').value;const t=$('q').value.trim().toLowerCase(),o=!me?'all':own==='need'&&!cols.length?'none':own,need=o==='need',gone=o==='none';$('own').hidden=!me;
+ $('own').replaceChildren(...[['all','All cards'],...(cols.length?[['need','Cards I need for my deck']]:[]),['none','Cards I’m missing']].map(([value,textContent])=>el('option',{value,textContent})));$('own').value=o;
+ 
+ $('fh').textContent=need?'Cards you need':gone?'Cards you’re missing':'Look up a card';$('fp').textContent=(gone?`You don’t have a revealed copy of these.${D.wallets[me].hidden?' Your face-down cards could include some of them.':''} `:'')+(me?'Select a card to see who holds it, who may spare it and what they may want back.':'Select a card to see who holds it and what they may want back. Enter your wallet above to match your own spares.');
+ const held=i=>Object.values(D.wallets).reduce((s,w)=>s+(w.cards[i]||0),0),inW=i=>{const k=Object.values(D.wallets).filter(w=>w.cards[i]).length;return`${n(held(i),'copy').replace('copys','copies')} in ${n(k,'wallet')}${sale(i).length?`, ${sale(i).length} for sale`:''}`},k=C.map((c,i)=>i).filter(i=>(!t||C[i].name.toLowerCase().includes(t))&&(!$('fs').checked||sale(i).length)&&(!need||mine.want[i])&&(!gone||!D.wallets[me].cards[i])&&(!hue||C[i].color===hue)&&(!ty||kind(C[i])===ty||C[i].type===ty)).sort((a,b)=>C[a].copies-C[b].copies||held(a)-held(b));seen=k;$('cpl').hidden=!me||o==='all'||!k.length;
  $('wall').replaceChildren(...k.slice(0,shown).map(i=>{const y=me?D.wallets[me].cards[i]||0:0;const b=tile(i,me?`You have ${y}. ${inW(i)}`:inW(i),false,()=>visit({card:i}),`${inW(i)}${me?`, you have ${y}`:''}. See who holds it`);b.id='card'+i;return b}));
- $('fn').textContent=k.length?n(k.length,need?'card you need':'card').replace('card you needs','cards you need'):need?'None of the cards you need match. ':'No cards match. ';if(!k.length)$('fn').append(el('button',{className:'text',type:'button',textContent:'Show all cards',css:'min-height:0',onclick:reset}));$('more').hidden=k.length<=shown}
-$('q').oninput=$('fs').onchange=$('miss').onchange=$('ft').onchange=()=>{shown=24;wall()};$('more').onclick=()=>{shown+=48;wall()};
+ $('fn').textContent=k.length?n(k.length,need?'card you need':'card').replace('card you needs','cards you need')+(gone?' missing':''):gone?'You aren’t missing any cards that match. ':need?'None of the cards you need match. ':'No cards match. ';if(!k.length)$('fn').append(el('button',{className:'text',type:'button',textContent:'Show all cards',css:'min-height:0',onclick:()=>reset()}));$('more').hidden=k.length<=shown}
+$('q').oninput=$('fs').onchange=$('ft').onchange=()=>{shown=24;wall()};$('own').onchange=e=>{own=e.target.value;shown=24;wall()};
+$('cpl').onclick=e=>copy(e.currentTarget,`Myths of Brume cards I’m ${$('own').value==='none'?'missing':'looking for'}\n`+[...COLORS,'none'].map(k=>[k,seen.filter(i=>C[i].color===k)]).filter(([,x])=>x.length).map(([k,x])=>`\n${k==='none'?'No prisma':cap(k)}\n${x.map(i=>`- ${C[i].name} (${C[i].id})`).join('\n')}\n`).join(''));
+$('more').onclick=()=>{shown+=48;wall()};
 
 const go=id=>$(id).scrollIntoView({block:'start'});$('goT').onclick=()=>deep()?visit({card:null},'mine'):go('mine');$('goC').onclick=()=>{if(deep())visit({card:null},'find');else go('find');$('q').focus({preventScroll:true})};
 function open(a){if(!D)return;

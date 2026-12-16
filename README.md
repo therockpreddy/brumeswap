@@ -4,7 +4,7 @@ A trade finder for [Myths of Brume](https://mythsofbrume.com), a two-player trad
 
 **Try it: https://therockpreddy.github.io/brumeswap/**
 
-Enter a wallet address to see which players hold cards you need and could use your spares. Pick the cards for each side, then copy the offer and send it to them. You can also look up cards by name, prisma or type. Each card has its own page showing everyone who holds it, who may be able to spare it and what they may want back, with a link you can share, such as `#card=MOB-181`.
+Enter a wallet address to see which players hold cards you need and could use your spares. Pick the cards for each side, then copy the offer and send it to them. You can also see every card your collection is missing and copy the list, or look up cards by name, prisma or type. Each card has its own page showing everyone who holds it, who may be able to spare it and what they may want back, with a link you can share, such as `#card=MOB-181`.
 
 Brumeswap only reads public data. It never connects to a wallet, and it can't move cards.
 

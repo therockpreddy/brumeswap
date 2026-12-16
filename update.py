@@ -6,7 +6,7 @@
 The Helius key comes from HELIUS_KEY, or from the file named in HELIUS_KEY_FILE
 (default: ../helius.api.txt). It must stay outside this folder.
 """
-import collections, datetime, json, os, re, subprocess, sys, time, urllib.request
+import base64, collections, datetime, json, os, re, subprocess, sys, time, urllib.request
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CARDS = '7bkPr1jBe9hiVfaqqv428RtJ58sH5BprMJxmB22MF4VS'   # the game's card collection
@@ -21,8 +21,10 @@ PACKS = {
     'splendor': ('Cqc7P9hVorcpnYFgonAsuNa5vvdqndDnBx8vNMgMMBti', 1037, 1),
 }
 
-TENSOR = 'TCMPhJdwDryooaGtiocG1u3xcYbRpiJzb283XfCZsDp'  # Tensor's program; it would hold each listed card in its own account
-LISTINGS = 'https://api-mainnet.magiceden.dev/v2/collections/myths_of_brume/listings?limit=100&offset='
+# Marketplace programs that hold each listed card in an account of their own
+TENSOR = 'TCMPhJdwDryooaGtiocG1u3xcYbRpiJzb283XfCZsDp'
+PROGRAMS = {TENSOR: 'Tensor', 'TAMM6ub33ij1mbetoMyVBLeKY5iP41i4UPUJQGkhfsg': 'Tensor', 'mmm3XBJg5gk8XJxEKBvdgptZz6SgK4tXvn36sodowMc': 'Magic Eden'}
+LISTINGS = 'https://api-mainnet.magiceden.dev/v2/collections/myths_of_brume/listings?listingAggMode=true&limit=100&offset='
 
 
 def key():
@@ -65,7 +67,8 @@ def packs(k):
 
 
 def prices():
-    """Magic Eden's asking prices and sellers by card address. Optional: listings still show without them."""
+    """Asking prices and sellers by card address, from Magic Eden's free feed, which includes Tensor.
+    Optional: listings still show without them."""
     out = {}
     try:
         for offset in range(0, 2000, 100):
@@ -73,7 +76,7 @@ def prices():
             rows = json.load(urllib.request.urlopen(req, timeout=20))
             for x in rows:
                 price, seller = x.get('price'), x.get('seller')
-                if type(price) in (int, float) and price > 0 and re.fullmatch('[1-9A-HJ-NP-Za-km-z]{32,44}', str(seller)):
+                if type(price) in (int, float) and price > 0 and 'solPrice' in (x.get('priceInfo') or {}) and re.fullmatch('[1-9A-HJ-NP-Za-km-z]{32,44}', str(seller)):
                     out[x['tokenMint']] = {'price': price, 'seller': seller}
             if len(rows) < 100: break
             time.sleep(0.6)      # they allow two calls a second
@@ -81,15 +84,32 @@ def prices():
     return out
 
 
+def base58(b):
+    n, out = int.from_bytes(b, 'big'), ''
+    while n: n, r = divmod(n, 58); out = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'[r] + out
+    return '1' * (len(b) - len(b.lstrip(b'\0'))) + out
+
+
+def tensor_listing(b):
+    """Price and seller from a Tensor listing account, if it is in SOL, open to anyone and not expired.
+    Layout: 10 bytes of header, seller (32), card (32), price (8), currency (1, or 33 if not SOL), expiry (8), private buyer."""
+    if len(b) < 92 or b[:8].hex() != '4ef2598aa1ddb04b' or b[82] or b[91] or int.from_bytes(b[83:91], 'little', signed=True) < time.time(): return None
+    return base58(b[42:74]), {'price': int.from_bytes(b[74:82], 'little') / 1e9, 'seller': base58(b[10:42])}
+
+
 def markets(k, owners):
-    """Which card-holding accounts belong to a marketplace and not a player."""
+    """Which card-holding accounts belong to a marketplace and not a player, and any Tensor prices found there."""
     with open(os.path.join(ROOT, 'docs', 'names.json'), encoding='utf-8') as f:
-        out = {a: x['name'] for a, x in json.load(f).items() if x.get('market')}
+        out, price = {a: x['name'] for a, x in json.load(f).items() if x.get('market')}, {}
     owners = sorted(owners)
     for i in range(0, len(owners), 100):
-        found = rpc(k, 'getMultipleAccounts', [owners[i:i + 100], {'encoding': 'base64', 'dataSlice': {'offset': 0, 'length': 0}}])['value']
-        out.update({a: 'Tensor' for a, v in zip(owners[i:i + 100], found) if v and v['owner'] == TENSOR})
-    return out
+        found = rpc(k, 'getMultipleAccounts', [owners[i:i + 100], {'encoding': 'base64', 'dataSlice': {'offset': 0, 'length': 92}}])['value']
+        for a, v in zip(owners[i:i + 100], found):
+            if not v or v['owner'] not in PROGRAMS: continue
+            out[a] = PROGRAMS[v['owner']]
+            got = tensor_listing(base64.b64decode(v['data'][0])) if v['owner'] == TENSOR else None
+            if got and got[1]['price'] > 0: price[got[0]] = got[1]
+    return out, price
 
 
 def build(k):
@@ -97,7 +117,8 @@ def build(k):
         index = {c['id']: i for i, c in enumerate(json.load(f))}
     held, hidden = collections.defaultdict(collections.Counter), collections.Counter()
     live, listed = [a for a in group(k, CARDS) if not a.get('burnt')], []
-    market, price = markets(k, {a['ownership']['owner'] for a in live}), prices()
+    market, onchain = markets(k, {a['ownership']['owner'] for a in live})
+    price = {**(prices() if market else {}), **onchain}
     for a in live:
         owner = a['ownership']['owner']
         cid = next((x['value'] for x in a['content']['metadata'].get('attributes') or [] if x['trait_type'] == 'Card ID'), None)

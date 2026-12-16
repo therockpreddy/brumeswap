@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Brumeswap pack stats</title>
-<meta name="description" content="How many Myths of Brume packs have been minted, opened and are left, by type.">
+<meta name="description" content="Myths of Brume packs minted, opened and left by type, and packs and PX by wallet.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;600&family=Schibsted+Grotesk:wght@400;600&display=swap">
 <style>
@@ -13,7 +13,9 @@ header,footer{background:var(--dusk);color:#f3f1f7}header{padding-block:14px 52p
 h1{margin-top:22px}#lead{font-size:18px;margin:12px 0 30px}
 .key{display:flex;flex-wrap:wrap;gap:6px 22px;margin-bottom:12px;font-size:15px}.key i{display:inline-block;width:16px;height:16px;margin-right:8px;vertical-align:-2px;background:#f3f1f7}.key i.s{opacity:.5}.key i.l{background:#1f1b38}
 .row{display:grid;grid-template-columns:90px minmax(0,1fr) 190px;gap:16px;align-items:center;padding:9px 0}.row b{font-size:18px}.bar{display:flex;gap:2px;height:30px;background:#1f1b38}.bar i{background:var(--c)}.bar i+i{opacity:.5}.row span{font-size:15px}
-main{padding-block:44px 56px}.scroll{overflow-x:auto;margin-top:14px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:11px 0 11px 14px;border-bottom:1px solid #a9b8b4}th{font-weight:400;color:var(--soft);font-size:15px;vertical-align:bottom}th:first-child,td:first-child{text-align:left;padding-left:0}tr:last-child td{font-weight:600;border:0}
+main{padding-block:44px 56px}.scroll{overflow-x:auto;margin-top:14px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:11px 0 11px 14px;border-bottom:1px solid #a9b8b4}th{font-weight:400;color:var(--soft);font-size:15px;vertical-align:bottom}th:first-child,td:first-child{text-align:left;padding-left:0}#tb tr:last-child td{font-weight:600;border:0}
+#by{margin-top:48px}#by .note{margin:8px 0 0}#by label{display:block;font-weight:600;margin:18px 0 6px}#q{font:inherit;min-height:44px;width:min(100%,340px);border:2px solid var(--dusk);border-radius:3px;background:var(--pale);color:var(--ink);padding:0 14px}
+#by th{padding-block:0}#by th button,#more{font:inherit;color:inherit;background:none;border:0;padding:0;min-height:44px;cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-align:inherit}#by th[aria-sort] button{font-weight:600;color:var(--ink)}#by td:first-child{overflow-wrap:anywhere}#by small{display:block;color:var(--soft);font-size:13px}#by :focus-visible{outline-color:var(--dusk);outline-offset:-3px}#by table{min-width:520px}#more{font-weight:600;margin-top:10px}
 .note{color:var(--soft);font-size:15px;margin-top:16px}footer{padding-block:28px 40px;font-size:15px}
 @media(max-width:700px){.row{grid-template-columns:1fr auto;gap:4px 12px}.row .bar{grid-column:1/-1;grid-row:2;height:24px}}
 @media(max-width:480px){table{font-size:14px}th{font-size:13px}th,td{padding-left:8px}}
@@ -21,11 +23,22 @@ main{padding-block:44px 56px}.scroll{overflow-x:auto;margin-top:14px}table{borde
 <header><div class="in"><nav><a href="./">Find trades</a></nav><h1>Pack stats</h1><p id="lead" role="status">Loading the latest counts…</p>
 <div class="key"><span><i></i>Opened</span><span><i class="s"></i>Minted, still sealed</span><span><i class="l"></i>Left to mint (estimate)</span></div><div id="rows"></div></div></header>
 <main><div class="in"><h2>The numbers</h2><div class="scroll"><table><thead><tr><th>Pack</th><th>Minted</th><th>Opened</th><th>Sealed</th><th>Left (est.)</th></tr></thead><tbody id="tb"></tbody></table></div>
-<p class="note" id="cards"></p><p class="note">“Left” is an estimate: the number of cards set aside on the blockchain for each pack, divided by six, minus packs minted. Test packs from before launch aren’t counted.</p></div></main>
+<p class="note" id="cards"></p><p class="note">“Left” is an estimate: the number of cards set aside on the blockchain for each pack, divided by six, minus packs minted. Test packs from before launch aren’t counted.</p>
+<section id="by" hidden><h2>By wallet</h2><p class="note">Who bought and opened packs, and the PX they’ve spent on packs and have left. “PX left” is what’s in the wallet now, not PX still waiting to be claimed. Packs paid for in SOL add nothing to PX spent.</p>
+<label for="q">Find a player or wallet</label><input type="search" id="q" autocomplete="off" spellcheck="false">
+<div class="scroll"><table><thead><tr id="wh"></tr></thead><tbody id="wb"></tbody></table></div><p class="note" id="wn" role="status"></p><button type="button" id="more"></button></section></div></main>
 <footer><div class="in"><p id="age"></p><p style="margin-top:10px">Made by a fan. Not an official Myths of Brume site. <a href="https://github.com/therockpreddy/brumeswap">See the code on GitHub</a></p></div></footer>
 <script type="module">
 const $=i=>document.getElementById(i),n=x=>x.toLocaleString(),cap=s=>s[0].toUpperCase()+s.slice(1),sum=(a,k)=>a.reduce((s,x)=>s+x[k],0);
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e},part=(x,c)=>{const i=el('i');i.style.width=x*100+'%';i.style.setProperty('--c',`var(--${c})`);return i};
+async function wallets(){const get=async f=>{const r=await fetch(f,{cache:'no-cache'});if(!r.ok)throw Error(r.status);return r.json()},[D,N]=await Promise.all([get('players.json'),get('names.json').catch(()=>({}))]);
+ const R=Object.entries(D.wallets).filter(([a])=>!N[a]?.market).map(([a,w])=>({...w,a,name:Object.hasOwn(N,a)?N[a].name:'',sol:Math.round(w.bought-w.spent/222)})),px=x=>n(Math.floor(x)),short=a=>a.slice(0,4)+'…'+a.slice(-4);
+ const H=[['bought','Packs bought'],['opened','Packs opened'],['spent','PX spent'],['px','PX left']];let key='bought',all=false;
+ const draw=()=>{$('wh').replaceChildren(el('th',{textContent:'Wallet'}),...H.map(([k,t])=>{const h=el('th',{},el('button',{type:'button',textContent:t,onclick:()=>{key=k;draw();$('wh').children[H.findIndex(x=>x[0]===k)+1].firstChild.focus()}}));if(k===key)h.ariaSort='descending';return h}));
+  const q=$('q').value.trim().toLowerCase(),K=R.filter(w=>!q||w.name.toLowerCase().includes(q)||w.a.toLowerCase().includes(q)).sort((x,y)=>y[key]-x[key]||y.bought-x.bought||(x.a<y.a?-1:1)),V=all||q?K:K.slice(0,20);
+  $('wb').replaceChildren(...V.map(w=>el('tr',{},el('td',{title:w.a},w.name||short(w.a),...(w.name?[el('small',{textContent:short(w.a)})]:[])),el('td',{},n(w.bought),...(w.sol>0?[el('small',{textContent:`${n(w.sol)} with SOL`})]:[])),el('td',{textContent:n(w.opened)}),el('td',{textContent:px(w.spent)}),el('td',{},px(w.px),...(w.oldPx?[el('small',{textContent:`+ ${px(w.oldPx)} legacy`})]:[])))));
+  $('wn').textContent=K.length?`Showing ${n(V.length)} of ${n(K.length)} wallets. Legacy PX is the old token, which can’t buy packs.`:'No wallet matches that name or address.';$('more').hidden=V.length===K.length;$('more').textContent=`Show all ${n(K.length)} wallets`};
+ $('q').oninput=draw;$('more').onclick=()=>{all=true;draw();$('wb').children[20].tabIndex=-1;$('wb').children[20].focus()};draw();$('by').hidden=false}
 try{const r=await fetch('packs.json',{cache:'no-cache'});if(!r.ok)throw Error(r.status);const D=await r.json(),P=D.packs,left=p=>Math.max(0,p.total-p.minted),T={type:'total',total:sum(P,'total'),minted:sum(P,'minted'),opened:sum(P,'opened')};
  const by=[...P].sort((a,b)=>b.minted/b.total-a.minted/a.total),pc=p=>Math.round(p.minted/p.total*100);
  $('lead').textContent=`${n(T.minted)} packs minted, about ${pc(T)}% of the estimated supply. ${cap(by[0].type)} is furthest along, with about ${n(left(by[0]))} left.`;
@@ -33,5 +46,6 @@ try{const r=await fetch('packs.json',{cache:'no-cache'});if(!r.ok)throw Error(r.
  $('tb').replaceChildren(...[...by,T].map(p=>el('tr',{},...[cap(p.type),n(p.minted),n(p.opened),n(p.minted-p.opened),n(p===T?sum(P.map(q=>({l:left(q)})),'l'):left(p))].map(t=>el('td',{textContent:t})))));
  $('cards').textContent=`${n(D.revealed)} cards are revealed and ${n(D.faceDown)} are still face down, across ${n(D.wallets)} wallets.${D.listed?` ${n(D.listed)} of those cards ${D.listed===1?'is':'are'} listed for sale.`:''}`;
  $('age').textContent=`Last read from the Solana blockchain on ${new Date(D.generated).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'})}, shown in your time zone.`;
+ wallets().catch(e=>console.error(e));
 }catch(e){console.error(e);$('lead').textContent='The pack counts didn’t load. Reload the page to try again.'}
 </script></body></html>

@@ -4,7 +4,7 @@ A trade finder for [Myths of Brume](https://mythsofbrume.com), a two-player trad
 
 **Try it: https://therockpreddy.github.io/brumeswap/**
 
-Enter a wallet address to see which players hold cards you need and could use your spares. Pick the cards for each side, then copy the offer and send it to them. You can also see every card your collection is missing and copy the list, or look up cards by name, prisma or type. Each card has its own page showing everyone who holds it, who may be able to spare it and what they may want back, with a link you can share, such as `#card=MOB-181`.
+Enter a wallet address to see which players hold cards you need and could use your spares. Pick the cards for each side, then copy the offer and send it to them. You can also see all your cards, or every card your collection is missing, and copy the list, or look up cards by name, prisma or type. Each card has its own page showing everyone who holds it, who may be able to spare it and what they may want back, with a link you can share, such as `#card=MOB-181`.
 
 Brumeswap only reads public data. It never connects to a wallet, and it can't move cards.
 
@@ -18,10 +18,10 @@ Solana → update.py → docs/data.json → GitHub Pages → docs/match.js in th
 
 | File | What it does |
 |---|---|
-| `update.py` | Reads every revealed card and its owner, and writes `docs/data.json`. Counts packs and writes `docs/packs.json`. Uses only the Python standard library |
+| `update.py` | Reads every revealed card and its owner, and writes `docs/data.json`. Counts packs and writes `docs/packs.json`, and packs and PX by wallet in `docs/players.json`. Uses only the Python standard library |
 | `docs/match.js` | The matching rules, with no page code, so you can reuse them elsewhere |
 | `docs/index.html` | The page: layout, styles and interface |
-| `docs/stats.html` | Pack stats: how many of each pack are minted, opened and left |
+| `docs/stats.html` | Pack stats: how many of each pack are minted, opened and left, and packs and PX by wallet |
 | `docs/cards.json` | The 300 cards: ID, name, prisma (as `color`), type and print run |
 | `docs/names.json` | Names to show beside a wallet address, taken from the game's leaderboard on 15 December 2026. Players can change their names, so the address is always shown too. To add, fix or remove one, open an issue or edit this file. `"market": true` marks a marketplace's holding account, whose cards are shown as for sale and left out of trades |
 | `docs/cards.webp` | Card pictures in one image, 20 across and 15 down, 140×196 pixels each, in the same order as `cards.json` |
@@ -35,6 +35,8 @@ Solana → update.py → docs/data.json → GitHub Pages → docs/match.js in th
 ```
 
 `listed` holds cards that are for sale: position in `cards.json` (`null` if face down), the card's address, the marketplace, and the price in SOL and seller when they can be read. Magic Eden prices come from its free public feed, and Tensor prices from Tensor's accounts on the blockchain. Neither needs a marketplace key.
+
+`players.json` has, for each wallet, packs `bought` and `opened`, PX `spent` on packs, and `px` left in the wallet (`oldPx` is the legacy PX token, which can't buy packs). They are counted from the pack transactions since launch. `seen` marks the last transaction counted, so each refresh only reads newer ones. `python update.py --recount` starts again from launch and takes several minutes.
 
 `packs.json` has the pack counts. `total` is an estimate: the number of cards set aside on chain for that pack, divided by six. Packs the developers minted and burned before launch are left out.
 

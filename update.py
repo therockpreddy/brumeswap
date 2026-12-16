@@ -1,12 +1,13 @@
-"""Refresh docs/data.json and docs/packs.json from the Solana blockchain. Read-only.
+"""Refresh docs/data.json, docs/packs.json and docs/players.json from the Solana blockchain. Read-only.
 
   python update.py          refresh the files
+  python update.py --recount   the same, but count every pack bought and opened again from launch
   python update.py --push   refresh, check for secrets, then commit and push only those files
 
 The Helius key comes from HELIUS_KEY, or from the file named in HELIUS_KEY_FILE
 (default: ../helius.api.txt). It must stay outside this folder.
 """
-import base64, collections, datetime, json, os, re, subprocess, sys, time, urllib.request
+import base64, collections, concurrent.futures, datetime, json, os, re, subprocess, sys, time, urllib.request
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CARDS = '7bkPr1jBe9hiVfaqqv428RtJ58sH5BprMJxmB22MF4VS'   # the game's card collection
@@ -20,6 +21,11 @@ PACKS = {
     'nexus': ('GQVWB4AaaU1gXAwJrRorWLdLAia1h2uu7zoaqeQ65Mef', 1041, 1),
     'splendor': ('Cqc7P9hVorcpnYFgonAsuNa5vvdqndDnBx8vNMgMMBti', 1037, 1),
 }
+
+# Packs cost 222 PX or 0.2 SOL, paid to the game's treasury. The old PX token can't buy them.
+PX = 'pxjr2q3edRsATaxgXaNYsFfYdmQwMy3HdL175SR7QY3'
+OLD_PX = 'PXLSmSBWHU8yAqNof9Ry2LPsZxHSYB4xXsBaQWUmEzV'
+LAUNCH = 1797350400        # 15 December 2026, 16:00 UTC; anything earlier is the developers testing
 
 # Marketplace programs that hold each listed card in an account of their own
 TENSOR = 'TCMPhJdwDryooaGtiocG1u3xcYbRpiJzb283XfCZsDp'
@@ -64,6 +70,69 @@ def packs(k):
         if len(burnt) <= tests: sys.exit(f'no {name} packs came back; keeping the old files')
         out.append({'type': name, 'total': total, 'minted': len(burnt) - tests, 'opened': sum(burnt) - tests})
     return out
+
+
+def history(k, collection, last):
+    """Successful transactions on a pack collection since the last one counted, and the newest one's signature and slot."""
+    out, before = [], None
+    while True:
+        page = rpc(k, 'getSignaturesForAddress', [collection, {'limit': 1000, 'commitment': 'finalized', **({'until': last[0]} if last else {}), **({'before': before} if before else {})}])
+        out += page
+        if len(page) < 1000: break
+        before = page[-1]['signature']
+    if last: out = [x for x in out if x['slot'] >= last[1] and x['signature'] != last[0]]
+    return [x['signature'] for x in out if not x['err'] and x['blockTime'] >= LAUNCH], [out[0]['signature'], out[0]['slot']] if out else last
+
+
+def receipt(t):
+    """What one pack transaction did: which wallet, packs bought, packs opened and PX paid."""
+    keys, meta = [x['pubkey'] for x in t['transaction']['message']['accountKeys']], t['meta']
+    done = [x.split('Instruction: ')[1] for x in meta['logMessages'] if 'Instruction: ' in x]
+    burnt, minted = done.count('Burn'), done.count('MintV1')
+    px = collections.Counter()
+    for sign, rows in ((-1, meta['preTokenBalances']), (1, meta['postTokenBalances'])):
+        for b in rows:
+            if b['mint'] == PX and b.get('owner') == keys[0]: px['spent'] -= sign * int(b['uiTokenAmount']['amount'])
+    # opening a pack burns it and mints its six cards, so those mints aren't purchases
+    return {'wallet': keys[0], 'bought': 0 if burnt else minted, 'opened': burnt, 'spent': 0 if burnt else max(0, px['spent']) / 1e9}
+
+
+def balances(k, mint, unit):
+    out, page = collections.Counter(), 1
+    while True:
+        rows = rpc(k, 'getTokenAccounts', {'mint': mint, 'limit': 1000, 'page': page})['token_accounts']
+        for a in rows: out[a['owner']] += a['amount']
+        if len(rows) < 1000: return {w: round(n / unit, 2) for w, n in out.items() if n}
+        page += 1
+
+
+def players(k, holders):
+    """Packs bought and opened and PX spent and left, by wallet. Adds only what is new to the saved counts."""
+    path, old = os.path.join(ROOT, 'docs', 'players.json'), {'seen': {}, 'wallets': {}}
+    if '--recount' not in sys.argv and os.path.exists(path):
+        with open(path, encoding='utf-8') as f: old = json.load(f)
+    count, seen = collections.defaultdict(collections.Counter), {}
+    for w, x in old['wallets'].items(): count[w].update({f: x.get(f, 0) for f in ('bought', 'opened', 'spent')})
+    groups, todo = [c for c, _, _ in PACKS.values()], []
+    for c in groups:
+        new, seen[c] = history(k, c, old['seen'].get(c))
+        todo += [(c, x) for x in new]
+    def read(job):
+        c, sig = job
+        t = rpc(k, 'getTransaction', [sig, {'encoding': 'jsonParsed', 'commitment': 'finalized', 'maxSupportedTransactionVersion': 1}])
+        if not t: sys.exit('a pack transaction could not be read')
+        keys = [x['pubkey'] for x in t['transaction']['message']['accountKeys']]
+        # one that touches two pack collections is listed under both, so count it under the first
+        return receipt(t) if next(x for x in groups if x in keys) == c else None
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        for x in filter(None, pool.map(read, todo)): count[x.pop('wallet')].update(x)
+    px, legacy = balances(k, PX, 10**9), balances(k, OLD_PX, 1)
+    wallets = {}
+    for w in sorted(set(holders) | {w for w, x in count.items() if x['bought'] or x['opened']}):
+        row = {'bought': count[w]['bought'], 'opened': count[w]['opened'], 'spent': round(count[w]['spent'], 2), 'px': px.get(w, 0)}
+        if legacy.get(w): row['oldPx'] = legacy[w]
+        wallets[w] = row
+    return {'seen': seen, 'wallets': wallets}
 
 
 def prices():
@@ -159,6 +228,14 @@ if __name__ == '__main__':
     if '--check' in sys.argv: check(k); sys.exit()
     data, sold = build(k), packs(k)
     W = data['wallets'].values()
+    try:      # extra, so the rest is still published if this can't be read
+        who = {'generated': data['generated'], **players(k, data['wallets'])}
+        bought, opened = (sum(x[f] for x in who['wallets'].values()) for f in ('bought', 'opened'))
+        print(bought, 'packs bought and', opened, 'opened by', len(who['wallets']), 'wallets')
+        if abs(bought - sum(p['minted'] for p in sold)) > 25 or abs(opened - sum(p['opened'] for p in sold)) > 25:
+            print('::warning::Player counts are drifting from the pack counts. Run update.py --recount')
+        save('players.json', who)
+    except (SystemExit, Exception) as e: print('::warning::Kept the old player counts:', str(e).replace(k, '<key>'))
     stats = {'generated': data['generated'], 'packs': sold, 'wallets': len(W), 'listed': len(data['listed']),
              'revealed': sum(sum(w['cards'].values()) for w in W) + sum(x['card'] is not None for x in data['listed']),
              'faceDown': sum(w['hidden'] for w in W) + sum(x['card'] is None for x in data['listed'])}
@@ -166,4 +243,4 @@ if __name__ == '__main__':
     print(stats['wallets'], 'wallets,', stats['revealed'], 'cards revealed,', stats['faceDown'], 'face down,', stats['listed'], 'for sale,', sum(p['minted'] for p in sold), 'packs minted')
     check(k)
     if '--push' in sys.argv:
-        git('commit', '-m', 'Update card data', '--', 'docs/data.json', 'docs/packs.json'); git('push'); print('pushed')
+        git('commit', '-m', 'Update card data', '--', 'docs/data.json', 'docs/packs.json', 'docs/players.json'); git('push'); print('pushed')

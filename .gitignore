@@ -1,0 +1,11 @@
+# never commit keys, wallets or local notes
+*.env
+.env*
+*api*.txt
+*.key
+*.pem
+wallet*
+.private-terms
+__pycache__/
+node_modules/
+*.log

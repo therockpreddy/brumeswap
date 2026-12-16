@@ -1,0 +1,46 @@
+name: Refresh and publish
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # If this step fails, nothing is published and the last good site stays up.
+      - name: Refresh card data
+        env:
+          HELIUS_KEY: ${{ secrets.HELIUS_KEY }}
+        run: |
+          if [ -z "$HELIUS_KEY" ]; then
+            echo "::warning::HELIUS_KEY is not set, so the saved card data is being published"
+          else
+            python3 update.py
+          fi
+      - run: npm test
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs
+      - id: deploy
+        uses: actions/deploy-pages@v5

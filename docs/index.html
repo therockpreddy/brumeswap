@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brumeswap trade finder</title>
+<meta name="description" content="Find trade partners for Myths of Brume cards. Enter a Solana wallet address to see who has the cards you need.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;600&family=Schibsted+Grotesk:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light;--fog:#cfd9d6;--pale:#e4ebe7;--ink:#1f1c33;--soft:#4b4a62;--dusk:#352f57;--glass:#7fa9a3;--hood:#a3262b;--foramen:#d99a9c;--fulminis:#5b9a80;--ignis:#c8604a;--nexus:#9b918b;--splendor:#5f9cba;--none:#5b5a5e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--fog);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",Verdana,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Pixelify Sans","Courier New",monospace;font-weight:600;line-height:1.1;margin:0}
+#sum,#pt{font-family:"Schibsted Grotesk",Verdana,sans-serif}h1{font-size:clamp(42px,6vw,64px)}h2{font-size:30px}h3{font-size:22px}p{margin:0;max-width:64ch}
+.in{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+button,input{font:inherit;min-height:44px;border-radius:3px;border:2px solid var(--dusk);color:var(--ink);background:var(--pale);padding:0 14px}
+button{cursor:pointer;font-weight:600}button.go{background:var(--hood);border-color:var(--hood);color:#fff}button.text{background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:3px;color:inherit}
+button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid var(--hood);outline-offset:2px}
+[hidden]{display:none!important}
+
+header{position:relative;background:linear-gradient(#352f57 35%,#5d6286 72%,#8fa9ab);color:#f3f1f7;min-height:430px;overflow:hidden}
+#mist{position:absolute;inset:auto 0 0;height:150px;background:linear-gradient(to top,var(--fog) 6%,#cfd9d6b3 34%,#cfd9d64d 66%,#cfd9d600);pointer-events:none}
+#swap{--w:168px;--s:118px;position:absolute;right:max(3vw,calc(50vw - 590px));bottom:24px;width:calc(var(--s)*3 + var(--w));height:calc(var(--w)*1.4 + 34px);pointer-events:none}
+#swap i{position:absolute;left:0;top:0;width:var(--w);aspect-ratio:140/196;background:url(cards.webp) 0 0/2000% 1500%;image-rendering:pixelated;transform:translate(calc(var(--x)*var(--s)),var(--y)) rotate(var(--r));transition:transform 1.3s cubic-bezier(.5,0,.2,1)}
+#swap.still i{transition:none}#swap.done #h1c{--x:2!important;--r:5deg!important}#swap.done #h2c{--x:1!important;--r:-5deg!important}
+@media(max-width:1180px){#swap{--w:140px;--s:96px;position:relative;right:auto;bottom:auto;margin:22px auto 0;height:214px}}
+@media(max-width:600px){#swap{--w:112px;--s:70px;height:172px}}
+@media(prefers-reduced-motion:reduce){#swap i{transition:none}}
+header .in{position:relative;padding-top:36px}header p{margin:10px 0 20px;font-size:18px;max-width:40ch}
+form{display:flex;flex-wrap:wrap;gap:8px;max-width:540px}form input{flex:1 1 260px}label{display:block;font-weight:600;margin-bottom:6px}
+header :focus-visible{outline-color:#f2d98b}#say{margin:10px 0 0;min-height:1.5em;font-size:16px}
+
+.who{display:flex;flex-wrap:wrap;gap:20px 48px;align-items:end;justify-content:space-between;padding-block:28px 24px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.chips button{display:flex;align-items:center;gap:8px}.chips i,.dot{display:inline-block;width:14px;height:14px;background:var(--c)}
+.chips button[aria-pressed=true]{background:var(--dusk);color:#fff}
+.soft{color:var(--soft)}
+.desk{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:28px;align-items:start;padding-bottom:48px}
+#list{list-style:none;margin:12px 0 0;padding:0;max-height:760px;overflow-y:auto;scrollbar-color:var(--glass) transparent}
+#list button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #a9b8b4;border-radius:0;padding:10px;font-weight:400;line-height:1.4}
+#list button[aria-current=true]{background:var(--dusk);color:#fff}#list b{font-size:17px}#list span{display:block;font-size:15px}
+.filter{background:var(--pale);padding:10px 12px;margin-top:12px;font-size:15px}
+
+.table{background:var(--dusk);color:#f3f1f7}.table :focus-visible{outline-color:#f2d98b}
+.top{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;align-items:center;padding:18px 20px}.top p{font-size:15px;overflow-wrap:anywhere}
+.sides{display:grid;grid-template-columns:1fr 1fr}.side{padding:18px 20px;background:#453e6c}.side+.side{background:#3f5c69}
+.side .soft,.top .soft{color:#d3d0e2}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:16px 10px;margin-top:14px;max-height:560px;overflow-y:auto;padding:4px;scrollbar-color:#a59fc6 transparent}
+.c{border:0;background:none;color:inherit;padding:0;text-align:left;font-weight:400;font-size:14px;line-height:1.25;display:flex;flex-direction:column;justify-content:flex-start;align-self:start;min-height:0}
+.art{display:block;width:100%;aspect-ratio:140/196;background:url(cards.webp) 0 0/2000% 1500%;image-rendering:pixelated;margin-bottom:6px}
+.c small{display:block;font-size:13px;opacity:.85}.c[data-on] .art{outline:4px solid #f2d98b;outline-offset:0}.c[data-on] small{color:#f2d98b;opacity:1;font-weight:600}
+.offer{padding:18px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}.offer div{display:flex;flex-wrap:wrap;gap:8px}.offer p{font-size:17px}
+.offer button:not(.go){background:none;color:inherit;border-color:#a59fc6}
+
+.find{background:var(--pale);padding-block:44px 52px}.find .bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:16px 0 20px}.find input[type=search]{flex:0 1 320px}
+.check{display:flex;align-items:center;gap:8px;min-height:44px;margin:0;font-weight:400}.check input{min-height:0;width:20px;height:20px;accent-color:var(--hood)}
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:22px 14px}
+footer{background:var(--dusk);color:#e3e0ee;padding-block:32px 44px;font-size:15px}footer p+p{margin-top:10px}
+@media(max-width:860px){.desk{grid-template-columns:minmax(0,1fr)}#list{max-height:290px}}
+@media(max-width:600px){.side,.top,.offer{padding-inline:12px}.grid{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));max-height:420px}.wall{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}}
+</style></head><body>
+<header><div class="in">
+<h1>Brumeswap</h1><p>Find the Myths of Brume players who have the cards you need, and need the ones you can spare.</p>
+<form id="f"><div style="flex:1 1 100%"><label for="w">Your wallet address</label></div><input id="w" autocomplete="off" spellcheck="false" placeholder="Solana address"><button class="go">Find trades</button></form>
+<p id="say" role="status">Loading the latest cards…</p></div>
+<div id="swap" aria-hidden="true"><i style="--x:0;--r:-13deg;--y:26px;background-position:36.84% 28.57%" id="b1c"></i><i style="--x:3;--r:13deg;--y:26px;background-position:52.63% 50%" id="b2c"></i><i style="--x:1;--r:-5deg;--y:0px;background-position:0% 21.43%" id="h1c"></i><i style="--x:2;--r:5deg;--y:0px;background-position:26.32% 0%" id="h2c"></i></div><div id="mist" aria-hidden="true"></div></header>
+
+<main>
+<div id="mine" hidden><div class="in">
+ <section class="who"><div><h2 id="sum"></h2><p class="soft" id="sub"></p></div><div><b id="cl">What are you building?</b><div class="chips" id="chips" role="group" aria-labelledby="cl"></div></div></section>
+ <div class="desk"><section><h2>Trade partners</h2><div class="filter" id="filter" hidden></div><p class="soft" id="none" style="margin-top:12px"></p><ol id="list"></ol></section>
+ <section class="table" id="table" aria-label="Trade table"><div class="top"><div><h3 id="pt"></h3><p class="soft" id="pa"></p></div><button class="text" id="cpw">Copy their address</button></div>
+ <div class="sides"><div class="side"><h3>You give</h3><p class="soft" id="gn"></p><div class="grid" id="give"></div></div><div class="side"><h3>You get</h3><p class="soft" id="tn"></p><div class="grid" id="get"></div></div></div>
+ <div class="offer"><p id="deal" role="status"></p><div><button id="clear">Clear</button><button id="even">Suggest a swap</button><button class="go" id="copy">Copy offer</button></div></div></section></div>
+</div></div>
+
+<section class="find"><div class="in"><h2 id="fh">Look up a card</h2><p class="soft" id="fp"></p>
+<div class="bar"><input type="search" id="q" placeholder="Card name" aria-label="Card name"><label class="check" id="ml" hidden><input type="checkbox" id="miss" checked> Only cards I need</label></div>
+<div class="wall" id="wall"></div><p style="margin-top:22px"><button id="more">Show more cards</button></p></div></section>
+</main>
+<footer><div class="in"><p id="age"></p><p>Suggestions are guesses from what each wallet holds. Brumeswap can’t tell whether someone wants to trade, and it compares cards only by how many will be printed, not how strong they are, so ask first, and check that they still own the card before you agree.</p><p>Brumeswap never connects to your wallet and can’t move cards. Never share your seed phrase with anyone who offers a trade.</p><p>Made by a fan. Not an official Myths of Brume site.</p></div></footer>
+
+<script type="module">
+import {COLORS,tally,guessColors,plan,partners,suggest,balance,isAddress} from './match.js';
+const $=i=>document.getElementById(i),cap=s=>s[0].toUpperCase()+s.slice(1),short=a=>a.slice(0,4)+'…'+a.slice(-4),n=(x,w)=>`${x.toLocaleString()} ${w}${x===1?'':'s'}`;
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a==='css'?e.style.cssText=v:a in e?e[a]=v:e.setAttribute(a,v);e.append(...k);return e};
+let C=[],D,me=null,cols=[],mine,P=[],cur=null,must=null,give={},get={},shown=24;
+
+/* the header: the first pair of cards in the suggested swap trade places */
+const art=i=>`${i%20/19*100}% ${Math.floor(i/20)/14*100}%`,hero=(give,get)=>{$('h1c').style.backgroundPosition=art(give);$('h2c').style.backgroundPosition=art(get)};
+function cross(i,j){const s=$('swap');s.classList.add('still');s.classList.remove('done');hero(i,j);s.offsetWidth;s.classList.remove('still');s.classList.add('done')}
+
+function tile(i,note,on,act,label){const c=C[i];
+ return el('button',{className:'c',type:'button',onclick:act,'aria-label':`${c.name}, ${label||note}`,...(on?{'data-on':''}:{})},el('span',{className:'art',css:`background-position:${i%20/19*100}% ${Math.floor(i/20)/14*100}%`}),c.name,el('small',{textContent:note}))}
+const lean=c=>c.length?`Looks like ${c.map(cap).join(' and ')}`:'No clear color';
+
+function chips(){const b=(t,on,f,c)=>{const x=el('button',{type:'button','aria-pressed':String(on),onclick:f});if(c)x.append(el('i',{css:`--c:var(--${c})`}));x.append(t);return x};
+ $('chips').replaceChildren(...COLORS.map(k=>b(cap(k),cols.includes(k),()=>{cols=cols.includes(k)?cols.filter(x=>x!==k):[...cols,k];must=null;refresh()},k)),b('Collect them all',!cols.length,()=>{cols=[];must=null;refresh()}))}
+
+function refresh(keep){
+ const h=D.wallets[me],t=tally(C,h.cards);mine=plan(C,h.cards,cols);P=partners(C,D.wallets,me,mine,must);
+ $('sum').textContent=`${short(me)} has ${n(t.total,'card')}`;
+ $('sub').textContent=(cols.length?'We keep up to 4 of each card in your colors, and treat the rest as spare.':'We keep one of each card, and treat duplicates as spare.')+(h.hidden?` ${n(h.hidden,'card')} still face down.`:'');
+ chips();$('filter').hidden=must==null;
+ if(must!=null)$('filter').replaceChildren(`Only wallets that can spare ${C[must].name}. `,el('button',{className:'text',type:'button',textContent:'Show everyone',onclick:()=>{must=null;refresh()}}));
+ $('none').textContent=P.length?`${n(P.length,'wallet')}, best match first`:must!=null?'Nobody looks able to spare this card right now.':'No two-way trades for this choice. Try other colors, or look up a card below.';
+ cur=(keep&&P.find(p=>p.address===keep))||P[0]||null;list();pick(cur);wall()}
+function list(){$('list').replaceChildren(...P.map(p=>el('li',{},el('button',{type:'button','aria-current':String(p===cur),onclick:()=>{cur=p;list();pick(p);if(innerWidth<861)$('table').scrollIntoView({block:'start'})}},el('b',{textContent:short(p.address)}),el('span',{textContent:lean(p.colors)}),el('span',{textContent:`Has ${p.get.count} you need, needs ${p.give.count} of yours`})))))}
+function pick(p){$('table').hidden=!p;if(!p)return;const s=suggest(C,p.get,p.give,4,p.get.cards[must]?must:undefined);give=s.give;get=s.get;table()}
+function side(box,f,sel){const k=Object.keys(f.cards).map(Number).sort((a,b)=>(C[a].type==='Sun')-(C[b].type==='Sun')||C[a].copies-C[b].copies||a-b),at=$(box).scrollTop;
+ $(box).replaceChildren(...k.map(i=>{const m=f.cards[i],q=sel[i]||0;return tile(i,(q?`${q} of ${m} in offer`:`${m} available`)+`, print run ${C[i].copies}`,q,()=>{if(q>=m)delete sel[i];else sel[i]=q+1;table();$(box).children[k.indexOf(i)].focus()})}));$(box).scrollTop=at}
+const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
+function table(){$('pt').textContent=`Trade with ${short(cur.address)}`;$('pa').textContent=lean(cur.colors)+', judging by their cards';
+ $('gn').textContent=cur.give.count?'Your spares that they may want. Select a card to add it.':'None of your spares fit what they seem to need.';$('tn').textContent=cur.get.count?'Their likely spares that you need. Select a card to add it.':'They have nothing spare that you need.';side('give',cur.give,give);side('get',cur.get,get);
+ const a=sum(give),b=sum(get);const bal=balance(C,get,give);$('deal').textContent=a||b?`You give ${a} and get ${b}.`+(bal?{even:' Even by rarity.',you:' Favors you by rarity.',them:' Favors them by rarity.'}[bal]:''):'Select cards to build an offer';$('copy').disabled=!(a||b);$('even').disabled=!cur.even}
+async function copy(b,t){const was=b.dataset.t??=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{b.textContent='Copying was blocked'}setTimeout(()=>b.textContent=was,1800)}
+$('cpw').onclick=e=>copy(e.currentTarget,cur.address);$('clear').onclick=()=>{give={};get={};table()};$('even').onclick=()=>pick(cur);
+$('copy').onclick=e=>{const l=o=>Object.entries(o).map(([i,q])=>`- ${q}x ${C[i].name} (${C[i].id})`).join('\n')||'- nothing';copy(e.currentTarget,`Myths of Brume trade offer\n\nI give:\n${l(give)}\n\nI get:\n${l(get)}\n\nMy wallet: ${me}\nYour wallet: ${cur.address}`)};
+
+function wall(){const t=$('q').value.trim().toLowerCase(),need=me&&$('miss').checked;$('ml').hidden=!me;
+ $('fh').textContent=need?'Cards you need':'Look up a card';$('fp').textContent=me?'Select a card to see which wallets can spare it.':'See how many copies people hold. Enter your wallet above to find someone to trade with.';
+ const held=i=>Object.values(D.wallets).reduce((s,w)=>s+(w.cards[i]||0),0),k=C.map((c,i)=>i).filter(i=>(!t||C[i].name.toLowerCase().includes(t))&&(!need||mine.want[i])).sort((a,b)=>C[a].copies-C[b].copies||held(a)-held(b));
+ $('wall').replaceChildren(...k.slice(0,shown).map(i=>{const y=me?D.wallets[me].cards[i]||0:0;return tile(i,me?`You have ${y}, ${held(i)} held in all`:`${held(i)} held in all`,false,()=>{if(!me){$('w').focus();return}must=i;refresh();$('mine').scrollIntoView({block:'start'})})}));
+ if(!k.length)$('wall').append(el('p',{textContent:t?'No card matches that name.':'You have everything on this list.'}));$('more').hidden=k.length<=shown}
+$('q').oninput=$('miss').onchange=()=>{shown=24;wall()};$('more').onclick=()=>{shown+=48;wall()};
+
+function open(a){if(!D)return;
+ if(!isAddress(a)){$('say').textContent='That isn’t a Solana address. It should be 32 to 44 letters and numbers.';return}
+ const w=D.wallets[a];if(!w||!Object.keys(w.cards).length){$('say').textContent=w?'This wallet’s cards are all still face down. Reveal them in the game, then check back after the next update.':'No Myths of Brume cards in this wallet as of the last update. Unopened packs don’t count.';return}
+ me=a;cols=guessColors(C,w.cards);must=null;$('say').textContent='';$('mine').hidden=false;refresh();$('say').textContent=P.length?`Found ${n(P.length,'possible trade partner')}.`:'';const gi=Object.keys(give)[0],ge=Object.keys(get)[0];if(P.length&&gi&&ge)cross(+gi,+ge)}
+$('f').onsubmit=e=>{e.preventDefault();open($('w').value.trim())};
+
+try{const j=async f=>{const r=await fetch(f,{cache:'no-cache'});if(!r.ok)throw 0;return r.json()};[C,D]=await Promise.all([j('cards.json'),j('data.json')]);
+ const W=Object.values(D.wallets),c=W.reduce((s,w)=>s+sum(w.cards),0);$('age').textContent=`Cards read from the Solana blockchain on ${new Date(D.generated).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}.`;
+ $('say').textContent='';$('say').append(`${c.toLocaleString()} revealed cards in ${W.length} wallets. `,el('button',{className:'text',type:'button',textContent:'Try an example wallet',css:'min-height:0',onclick:()=>{const k=Object.keys(D.wallets).filter(a=>sum(D.wallets[a].cards)>=24),a=k[Math.floor(Math.random()*k.length)];$('w').value=a;open(a)}}));
+ wall();const a=new URLSearchParams(location.hash.slice(1)).get('wallet');if(a){$('w').value=a;open(a)}
+}catch(e){console.error(e);$('say').textContent='The card data didn’t load. Reload the page to try again.'}
+</script></body></html>

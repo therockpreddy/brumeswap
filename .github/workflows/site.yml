@@ -29,7 +29,7 @@ jobs:
           python3 -c "
           import json, shutil
           when = lambda f: json.load(open(f))['generated']
-          if when('live.json') > when('docs/players.json'): shutil.copy('live.json', 'docs/players.json')
+          if 'hours' in json.load(open('live.json')) and when('live.json') > when('docs/players.json'): shutil.copy('live.json', 'docs/players.json')
           " || echo "::warning::Using the saved player counts"
           rm -f live.json
       # If this step fails, nothing is published and the last good site stays up.

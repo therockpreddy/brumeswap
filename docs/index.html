@@ -122,7 +122,7 @@ const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Obje
 /* the last wallet typed in, kept only in this browser; some browsers block storage */
 const saved={get(){try{return localStorage.getItem('brumeswap-wallet')}catch{return null}},set(a){try{a?localStorage.setItem('brumeswap-wallet',a):localStorage.removeItem('brumeswap-wallet')}catch{}}};
 let NAMES={},PLAY={};const who=a=>Object.hasOwn(NAMES,a)?NAMES[a].market?NAMES[a].name:`${NAMES[a].name} (${short(a)})`:short(a),sale=i=>(D.listed||[]).filter(x=>x.card===i).sort((a,b)=>(a.price??1e9)-(b.price??1e9)),SHOP={'Magic Eden':'https://magiceden.io/item-details/',Tensor:'https://www.tensor.trade/item/'};
-let at={card:null,holder:null,trade:false},linked=false,pending=null,asked=null,drafts=new Map(),every={card:true,none:false},when='',C=[],D,me=null,cols=[],mine,P=[],cur=null,must=null,give={},get={},shown=24,hue='',own='need',seen=[];
+let at={card:null,holder:null,trade:false},linked=false,pending=null,asked=null,drafts=new Map(),every={card:true,none:true},when='',C=[],D,me=null,cols=[],mine,P=[],cur=null,must=null,give={},get={},shown=24,hue='',own='need',seen=[];
 
 /* the header: the first pair of cards in the suggested swap trade places */
 const art=i=>`${i%20/19*100}% ${Math.floor(i/20)/14*100}%`,hero=(give,get)=>{$('h1c').style.backgroundPosition=art(give);$('h2c').style.backgroundPosition=art(get)};
@@ -151,7 +151,7 @@ function refresh(keep){
  if(must!=null)$('filter').replaceChildren(`Showing who holds ${C[must].name}. `,el('button',{className:'text',type:'button',textContent:'Clear this card',onclick:()=>visit({card:null},'mine')}));
  $('bk').hidden=must==null;if(must!=null)$('bk').textContent=`Back to who holds ${C[must].name}`;
  const ok=P.filter(p=>!p.stretch&&!p.oneWay).length;
- $('none').textContent=must!=null?(!P.length?(Object.entries(D.wallets).some(([a,w])=>a!==me&&w.cards[must])?'Nobody looks able to spare this card. Include the other holders to ask anyway.':'Nobody else holds this card right now.'):`${n(P.length,'wallet')}, ${ok||'none'} may spare it`):P.length?(ok<P.length?`${n(P.length,'wallet')}, ${ok||'none'} with a two-way trade`:`${n(P.length,'wallet')}, best match first`):'No two-way trades for this choice. Try another prisma, include every wallet, or look up a card below.';
+ $('none').textContent=must!=null?(!P.length?(Object.entries(D.wallets).some(([a,w])=>a!==me&&w.cards[must])?'Nobody looks able to spare this card. Include the other holders to ask anyway.':'Nobody else holds this card right now.'):`${n(P.length,'wallet')}, ${ok||'none'} may spare it`):P.length?(ok<P.length?`${n(P.length,'wallet')}, ${ok||'none'} with a two-way trade${ok?', best match first':''}`:`${n(P.length,'wallet')}, best match first`):'No two-way trades for this choice. Try another prisma, include every wallet, or look up a card below.';
  cur=(keep&&P.find(p=>p.address===keep))||P[0]||null;list();pick(cur);wall()}
 const off=p=>p.stretch||p.oneWay;
 function list(){$('list').replaceChildren(...P.flatMap((p,j)=>[...(off(p)&&(!j||!off(P[j-1]))?[el('li',{className:'split',textContent:p.stretch?'Probably keeping it':'No two-way trade'})]:[]),
@@ -194,7 +194,7 @@ const go=id=>$(id).scrollIntoView({block:'start'});$('goT').onclick=()=>deep()?v
 function open(a){if(!D)return;
  if(!isAddress(a)){$('say').textContent='That isn’t a Solana address. It should be 32 to 44 letters and numbers.';return}
  const w=D.wallets[a];if(!w||!Object.keys(w.cards).length){$('say').textContent=w?'This wallet’s cards are all still face down. Reveal them in the game, then check back after the next update.':'No Myths of Brume cards in this wallet as of the last update. Unopened packs don’t count.';return}
- me=a;cols=guessColors(C,w.cards);must=asked=null;drafts.clear();if(at.trade)at={card:null,holder:null,trade:false};$('say').textContent='';$('mine').hidden=$('goT').hidden=$('goM').hidden=false;refresh();$('say').textContent=`${P.length?`Found ${n(P.length,'possible trade partner')}. `:''}Updated ${when}.`;const gi=Object.keys(give)[0],ge=Object.keys(get)[0];if(P.length&&gi&&ge&&!deep())cross(+gi,+ge);
+ me=a;cols=guessColors(C,w.cards);must=asked=null;drafts.clear();if(at.trade)at={card:null,holder:null,trade:false};$('say').textContent='';$('mine').hidden=$('goT').hidden=$('goM').hidden=false;refresh();const two=P.filter(p=>!off(p)).length;$('say').textContent=`${two?`Found ${n(two,'possible trade partner')}. `:''}Updated ${when}.`;const gi=Object.keys(give)[0],ge=Object.keys(get)[0];if(P.length&&gi&&ge&&!deep())cross(+gi,+ge);
  remember();if(!deep())return;const h=pending;pending=null;$('say').textContent=`Showing what ${who(me)} could offer.`;
  if(h&&h!==me)visit({card:at.card,holder:h,trade:true});else{if(at.holder===me)at.holder=null;render()}}
 $('f').onsubmit=e=>{e.preventDefault();const a=$('w').value.trim();if(D?.wallets[a])saved.set(a);open(a)};

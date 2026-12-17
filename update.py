@@ -22,9 +22,13 @@ PACKS = {
     'splendor': ('Cqc7P9hVorcpnYFgonAsuNa5vvdqndDnBx8vNMgMMBti', 1037, 1),
 }
 
-# Packs cost 222 PX or 0.2 SOL, paid to the game's treasury. The old PX token can't buy them.
+# Packs cost 222 PX or 0.2 SOL, paid to the game's treasury. The old PX token can't buy them until it's upgraded 1:1 at sunsstudio.com/upgrade.
 PX = 'pxjr2q3edRsATaxgXaNYsFfYdmQwMy3HdL175SR7QY3'
 OLD_PX = 'PXLSmSBWHU8yAqNof9Ry2LPsZxHSYB4xXsBaQWUmEzV'
+# Critters Cult, Suns Saga and Solsunsets NFTs each earn PX, which stays with the NFT until someone claims it.
+# The ledger holds three bytes per NFT, in the order of the site's list: the minute it was last claimed, counted from the start.
+EARNERS = 'https://sunsstudio.com/nfts.json'
+REWARDS, LEDGER = 'DB6pAQTxBVd8GdmrqeJT3GLLXSMm2gqmALuTwEgW9Zw3', '8An7pFW95BUrJSKwNoz8ycTAXnXPk4SdgqEfZkUZXA7r'
 # The treasury and the wallet that issued the old PX, which aren't players
 TEAM = {'DEV1e7Rej7bc8tcWhgXQdMLLFAnm7gCnroAmkc7KyVSX', 'EKx4b376L4XkzKY7eTQ2SzXBwH4NKuHHjKbCpckJQyTZ'}
 LAUNCH = 1797350400        # 15 December 2026, 16:00 UTC; anything earlier is the developers testing
@@ -117,6 +121,35 @@ def is_person(address):
     return x2 == 0 or pow(x2, (p - 1) // 2, p) == 1
 
 
+def unclaimed(k):
+    """PX earned but not claimed yet, by the wallet that holds the NFT now."""
+    nfts = json.load(urllib.request.urlopen(urllib.request.Request(EARNERS, headers={'User-Agent': 'brumeswap'}), timeout=60))
+    setup, ledger = (base64.b64decode(x['data'][0]) for x in rpc(k, 'getMultipleAccounts', [[REWARDS, LEDGER], {'encoding': 'base64'}])['value'])
+    # setup: admin (32), token (32), NFT list (32), ledger (32), PX a day (8), start (8), end (8)
+    if base58(setup[32:64]) != PX or base58(setup[96:128]) != LEDGER or len(ledger) != 3 * len(nfts): raise ValueError('the PX rewards layout changed')
+    rate, start, end = (int.from_bytes(setup[i:i + 8], 'little') for i in (128, 136, 144))
+    minute = int(min(time.time(), end or float('inf')) - start) // 60
+    due = {a: max(0, minute - int.from_bytes(ledger[3 * i:3 * i + 3], 'little')) * rate / 1440 / 1e9 for i, a in enumerate(nfts)}
+    out = collections.Counter()
+    for i in range(0, len(nfts), 1000):
+        for a in rpc(k, 'getAssetBatch', {'ids': nfts[i:i + 1000]}):
+            if a and not a.get('burnt'): out[a['ownership']['owner']] += due[a['id']]
+    if not out: raise ValueError('no NFT owners came back')
+    return {w: round(n, 2) for w, n in out.items() if n >= 0.01 and w not in TEAM and is_person(w)}
+
+
+def gumdrop(k):
+    """Legacy PX each wallet can still claim from the Gumdrop. docs/gumdrop.json has every allocation we know of:
+    wallet, amount and the account that appears on chain once it's claimed. The snapshot is final, so the list doesn't change."""
+    with open(os.path.join(ROOT, 'docs', 'gumdrop.json'), encoding='utf-8') as f: rows = json.load(f)
+    out = collections.Counter()
+    for i in range(0, len(rows), 100):
+        found = rpc(k, 'getMultipleAccounts', [[x[2] for x in rows[i:i + 100]], {'encoding': 'base64', 'dataSlice': {'offset': 0, 'length': 0}}])['value']
+        for (w, n, _), v in zip(rows[i:i + 100], found):
+            if not v and w not in TEAM and is_person(w): out[w] += n
+    return dict(out)
+
+
 def players(k, holders):
     """Packs bought and opened and PX spent and left, by wallet. Adds only what is new to the saved counts."""
     path, old = os.path.join(ROOT, 'docs', 'players.json'), {'seen': {}, 'wallets': {}}
@@ -138,13 +171,22 @@ def players(k, holders):
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         for x in filter(None, pool.map(read, todo)): count[x.pop('wallet')].update(x)
     px, legacy = balances(k, PX, 10**9), balances(k, OLD_PX, 1)
+    # Finding who holds 11,501 NFTs takes many calls, so do it once an hour and keep the last answer in between
+    earned, checked = {w: x['unclaimed'] for w, x in old['wallets'].items() if x.get('unclaimed')}, old.get('unclaimedAt', 0)
+    drop = {w: x['gumdrop'] for w, x in old['wallets'].items() if x.get('gumdrop')}
+    if time.time() - checked > 3500:
+        try: earned, drop, checked = unclaimed(k), gumdrop(k), int(time.time())
+        except (SystemExit, Exception) as e: print('::warning::Kept the old unclaimed PX:', str(e).replace(k, '<key>'))
     wallets = {}
     waiting = {w for w, n in px.items() if n >= 0.01 and w not in TEAM and is_person(w)}      # may have PX but no packs yet
-    for w in sorted(set(holders) | waiting | {w for w, x in count.items() if x['bought'] or x['opened']}):
+    waiting |= {w for w, n in legacy.items() if n >= 222 and w not in TEAM and is_person(w)}
+    for w in sorted(set(holders) | waiting | set(earned) | set(drop) | {w for w, x in count.items() if x['bought'] or x['opened']}):
         row = {'bought': count[w]['bought'], 'opened': count[w]['opened'], 'spent': round(count[w]['spent'], 2), 'px': px.get(w, 0)}
+        if earned.get(w): row['unclaimed'] = earned[w]
+        if drop.get(w): row['gumdrop'] = drop[w]
         if legacy.get(w): row['oldPx'] = legacy[w]
         wallets[w] = row
-    return {'seen': seen, 'wallets': wallets}
+    return {'seen': seen, 'unclaimedAt': checked, 'wallets': wallets}
 
 
 def prices():

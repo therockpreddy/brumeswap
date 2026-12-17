@@ -146,7 +146,7 @@ function refresh(keep){
  $('mem').hidden=saved.get()!==me;
  const pl=PLAY[me],px=x=>Math.floor(x).toLocaleString(),un=C.filter((c,i)=>!h.cards[i]).length,see=(t,v)=>el('button',{className:'text',type:'button',textContent:t,onclick:()=>show(v)}),B=t=>el('b',{textContent:t});
  $('got').replaceChildren(...facts(['Cards',B(t.total.toLocaleString()),h.hidden?` revealed, ${h.hidden} face down`:'',see('See yours','have')],['Different cards',B(C.length-un),` of ${C.length}`,...(un?[see('See missing','none')]:[])],
-  pl&&['Packs',B(pl.bought.toLocaleString()),` bought, `,B(pl.opened.toLocaleString()),' opened'],pl&&['PX',B(px(pl.px)),` left, ${px(pl.spent)} spent on packs`],pl?.oldPx&&['Legacy PX',B(px(pl.oldPx))]));
+  pl&&['Packs',B(pl.bought.toLocaleString()),` bought, `,B(pl.opened.toLocaleString()),' opened'],pl&&['PX',B(px(pl.px)),` left, ${px(pl.spent)} spent on packs`],pl?.unclaimed&&['Unclaimed PX',B(px(pl.unclaimed))],pl?.gumdrop&&['Gumdrop',B(px(pl.gumdrop)),' legacy PX to claim'],pl?.oldPx&&['Legacy PX',B(px(pl.oldPx))]));
  chips();$('filter').hidden=must==null;
  if(must!=null)$('filter').replaceChildren(`Showing who holds ${C[must].name}. `,el('button',{className:'text',type:'button',textContent:'Clear this card',onclick:()=>visit({card:null},'mine')}));
  $('bk').hidden=must==null;if(must!=null)$('bk').textContent=`Back to who holds ${C[must].name}`;

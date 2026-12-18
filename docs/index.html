@@ -41,7 +41,7 @@ nav{position:sticky;top:0;z-index:5;background:var(--dusk)}nav .in{display:flex;
 .desk{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:28px;align-items:start;padding-bottom:48px}
 #list{list-style:none;margin:12px 0 0;padding:0;max-height:760px;overflow-y:auto;scrollbar-color:var(--glass) transparent}
 #list button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #a9b8b4;border-radius:0;padding:10px;font-weight:400;line-height:1.4}
-#list button[aria-current=true]{background:var(--dusk);color:#fff}#list b{font-size:17px}#list span{display:block;font-size:15px}
+#list button[aria-current=true]{background:var(--dusk);color:#fff}#list b{font-size:17px}#list span{display:block;font-size:15px}#list .over{font-weight:600}.cp{display:inline-grid;place-items:center;width:32px;height:32px;min-height:0;margin:-8px 0 -8px 2px;padding:0;background:none;border:0;border-radius:3px;color:inherit;cursor:pointer;vertical-align:middle}.cp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6}.cp:hover{background:#0002}#list li{position:relative}#list li>.cp{position:absolute;top:6px;right:4px;width:36px;height:36px;margin:0;padding:0;border:0}#list [aria-current=true]+.cp{color:#fff}#list li>button:first-child b{display:block;padding-right:36px}
 .filter{background:var(--pale);padding:10px 12px;margin-top:12px;font-size:15px}
 
 .table{background:var(--dusk);color:#f3f1f7}.table :focus-visible{outline-color:#f2d98b}
@@ -124,6 +124,11 @@ const saved={get(){try{return localStorage.getItem('brumeswap-wallet')}catch{ret
 let NAMES={},PLAY={};const who=a=>Object.hasOwn(NAMES,a)?NAMES[a].market?NAMES[a].name:`${NAMES[a].name} (${short(a)})`:short(a),sale=i=>(D.listed||[]).filter(x=>x.card===i).sort((a,b)=>(a.price??1e9)-(b.price??1e9)),SHOP={'Magic Eden':'https://magiceden.io/item-details/',Tensor:'https://www.tensor.trade/item/'};
 let at={card:null,holder:null,trade:false},linked=false,pending=null,asked=null,drafts=new Map(),every={card:true,none:true},when='',C=[],D,me=null,cols=[],mine,P=[],cur=null,must=null,give={},get={},shown=24,hue='',own='need',seen=[];
 
+const ICON={copy:'M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3',ok:'M3 8.5l3.5 3.5L13 4.5',no:'M4 4l8 8M12 4l-8 8'},icon=k=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS('http://www.w3.org/2000/svg','path');s.setAttribute('viewBox','0 0 16 16');s.setAttribute('aria-hidden','true');p.setAttribute('d',ICON[k]);s.append(p);return s};
+/* a small button that copies a full wallet address */
+function cp(a){const say=`Copy address ${short(a)}`,b=el('button',{type:'button',className:'cp',title:say,ariaLabel:say},icon('copy'));let t;
+ b.onclick=async()=>{let k='ok';try{await navigator.clipboard.writeText(a)}catch{k='no'}b.replaceChildren(icon(k));b.title=b.ariaLabel=k==='ok'?'Address copied':'Copying was blocked';clearTimeout(t);t=setTimeout(()=>{b.replaceChildren(icon('copy'));b.title=b.ariaLabel=say},1800)};return b}
+
 /* the header: the first pair of cards in the suggested swap trade places */
 const art=i=>`${i%20/19*100}% ${Math.floor(i/20)/14*100}%`,hero=(give,get)=>{$('h1c').style.backgroundPosition=art(give);$('h2c').style.backgroundPosition=art(get)};
 function cross(i,j){const s=$('swap');s.classList.add('still');s.classList.remove('done');hero(i,j);s.offsetWidth;s.classList.remove('still');s.classList.add('done')}
@@ -140,8 +145,10 @@ function refresh(keep){
  const h=D.wallets[me],t=tally(C,h.cards);mine=plan(C,h.cards,cols);P=partners(C,D.wallets,me,mine,must);
  if(must!=null){P=P.map(p=>ask(C,D.wallets,me,mine,p.address,must));for(const h of holders(C,D.wallets,must,me,mine))if(!h.spare&&(every.card||h.address===asked))P.push(ask(C,D.wallets,me,mine,h.address,must))}
  else if(every.none)P=P.concat(others(C,D.wallets,me,mine,P));
+ for(const p of P){const x=extras(C,D.wallets[p.address].cards);p.over=(must!=null?[must]:Object.keys(p.get.cards).map(Number)).filter(i=>x[i]&&p.get.cards[i]).sort((a,b)=>C[a].copies-C[b].copies||a-b)}
+ const best=p=>off(p)?2:p.over.length?0:1;P.sort((a,b)=>best(a)-best(b));
  $('all').checked=must!=null?every.card:every.none;$('alt').textContent=must!=null?'Include holders probably keeping it':'Include wallets with no two-way trade';
- const nm=Object.hasOwn(NAMES,me)&&NAMES[me].name;$('sum').replaceChildren(nm||short(me),...(nm?[el('span',{textContent:short(me)})]:[]));
+ const nm=Object.hasOwn(NAMES,me)&&NAMES[me].name;$('sum').replaceChildren(nm||short(me),cp(me),...(nm?[el('span',{textContent:short(me)})]:[]));
  $('sub').textContent=cols.length?'We keep up to 4 of each card in the prisma you pick, and treat the rest as spare.':'We keep one of each card, and treat duplicates as spare.';
  $('mem').hidden=saved.get()!==me;
  const pl=PLAY[me],px=x=>Math.floor(x).toLocaleString(),un=C.filter((c,i)=>!h.cards[i]).length,see=(t,v)=>el('button',{className:'text',type:'button',textContent:t,onclick:()=>show(v)}),B=t=>el('b',{textContent:t}),ex=Object.values(extras(C,h.cards)).reduce((s,x)=>s+x,0);
@@ -150,19 +157,19 @@ function refresh(keep){
  chips();$('filter').hidden=must==null;
  if(must!=null)$('filter').replaceChildren(`Showing who holds ${C[must].name}. `,el('button',{className:'text',type:'button',textContent:'Clear this card',onclick:()=>visit({card:null},'mine')}));
  $('bk').hidden=must==null;if(must!=null)$('bk').textContent=`Back to who holds ${C[must].name}`;
- const ok=P.filter(p=>!p.stretch&&!p.oneWay).length;
- $('none').textContent=must!=null?(!P.length?(Object.entries(D.wallets).some(([a,w])=>a!==me&&w.cards[must])?'Nobody looks able to spare this card. Include the other holders to ask anyway.':'Nobody else holds this card right now.'):`${n(P.length,'wallet')}, ${ok||'none'} may spare it`):P.length?(ok<P.length?`${n(P.length,'wallet')}, ${ok||'none'} with a two-way trade${ok?', best match first':''}`:`${n(P.length,'wallet')}, best match first`):'No two-way trades for this choice. Try another prisma, include every wallet, or look up a card below.';
+ const first=P[0]?.over.length&&!off(P[0])?', extra copies first':', best match first',ok=P.filter(p=>!p.stretch&&!p.oneWay).length;
+ $('none').textContent=must!=null?(!P.length?(Object.entries(D.wallets).some(([a,w])=>a!==me&&w.cards[must])?'Nobody looks able to spare this card. Include the other holders to ask anyway.':'Nobody else holds this card right now.'):`${n(P.length,'wallet')}, ${ok||'none'} may spare it`):P.length?(ok<P.length?`${n(P.length,'wallet')}, ${ok||'none'} with a two-way trade${ok?first:''}`:`${n(P.length,'wallet')}${first}`):'No two-way trades for this choice. Try another prisma, include every wallet, or look up a card below.';
  cur=(keep&&P.find(p=>p.address===keep))||P[0]||null;list();pick(cur);wall()}
-const off=p=>p.stretch||p.oneWay;
-function list(){$('list').replaceChildren(...P.flatMap((p,j)=>[...(off(p)&&(!j||!off(P[j-1]))?[el('li',{className:'split',textContent:p.stretch?'Probably keeping it':'No two-way trade'})]:[]),
+const off=p=>p.stretch||p.oneWay,split=p=>!p?'':p.stretch?'Probably keeping it':p.oneWay?'No two-way trade':p.over.length?`Has more than ${COPIES} of ${must!=null?'this card':'a card you need'}`:'Other matches';
+function list(){$('list').replaceChildren(...P.flatMap((p,j)=>[...(split(p)!==split(P[j-1])&&(j||p.over.length||off(p))?[el('li',{className:'split',textContent:split(p)})]:[]),
  el('li',{},el('button',{type:'button','aria-current':String(p===cur),onclick:()=>{cur=p;if(must!=null){asked=at.holder=p.address;remember()}const y=$('list').scrollTop;list();$('list').scrollTop=y;$('list').querySelector('[aria-current=true]').focus({preventScroll:true});pick(p);if(innerWidth<861)$('table').scrollIntoView({block:'start'})}},el('b',{textContent:who(p.address)}),el('span',{textContent:lean(p.colors)}),
-  el('span',{textContent:p.stretch?`Holds ${D.wallets[p.address].cards[must]}, probably keeping it. You can still ask.`:p.oneWay?`Has ${p.get.count||'none'} you need, needs ${p.give.count||'none'} of yours`:(must!=null?`May spare ${C[must].name}. Needs ${p.give.count||'none'} of yours`:`Has ${p.get.count} you need, needs ${p.give.count} of yours`)})))]));
+  el('span',{textContent:p.stretch?`Holds ${D.wallets[p.address].cards[must]}, probably keeping it. You can still ask.`:p.oneWay?`Has ${p.get.count||'none'} you need, needs ${p.give.count||'none'} of yours`:(must!=null?`May spare ${C[must].name}. Needs ${p.give.count||'none'} of yours`:`Has ${p.get.count} you need, needs ${p.give.count} of yours`)}),...(p.over.length?[el('span',{className:'over',textContent:`Extra copies of ${p.over.length>3?`${p.over.slice(0,2).map(i=>C[i].name).join(', ')} and ${p.over.length-2} more`:list2(p.over.map(i=>C[i].name))}`})]:[])),cp(p.address))]));
  const b=$('list').querySelector('[aria-current=true]');if(b&&b.parentNode.offsetTop-$('list').offsetTop+b.offsetHeight>$('list').clientHeight+$('list').scrollTop)$('list').scrollTop=b.parentNode.offsetTop-$('list').offsetTop-60}
 const draft=()=>`${me} ${cur.address} ${must}`;
 function pick(p,fresh){$('table').hidden=!p;if(!p)return;const d=fresh?null:drafts.get(draft());
  if(d)({give,get}=d);else{const s=suggest(C,p.get,p.loose?{cards:{}}:p.give,must!=null&&!fresh?1:4,p.get.cards[must]?must:undefined);give=s.give;get=s.get;if(p.get.cards[must])get[must]??=1}table()}
-function side(box,f,sel){const k=Object.keys(f.cards).map(Number).sort((a,b)=>(b===must)-(a===must)||(C[a].type==='Sun')-(C[b].type==='Sun')||C[a].copies-C[b].copies||a-b),at=$(box).scrollTop;
- $(box).replaceChildren(...k.map(i=>{const m=f.cards[i],q=sel[i]||0;return tile(i,[q?`${q} of ${m} in offer`:box==='get'&&cur.stretch&&i===must?`${m} held, probably not spare`:`${m} available`,`Print run ${C[i].copies}`],q,()=>{if(q>=m)delete sel[i];else sel[i]=q+1;table();$(box).children[k.indexOf(i)].focus()})}));$(box).scrollTop=at}
+function side(box,f,sel){const k=Object.keys(f.cards).map(Number).sort((a,b)=>(b===must)-(a===must)||(C[a].type==='Sun')-(C[b].type==='Sun')||C[a].copies-C[b].copies||a-b),at=$(box).scrollTop,X=extras(C,D.wallets[box==='get'?cur.address:me].cards);
+ $(box).replaceChildren(...k.map(i=>{const m=f.cards[i],q=sel[i]||0;return tile(i,[q?`${q} of ${m} in offer`:box==='get'&&cur.stretch&&i===must?`${m} held, probably not spare`:`${m} available`,X[i]?`${X[i]} beyond a full set of ${COPIES}`:'',`Print run ${C[i].copies}`],q,()=>{if(q>=m)delete sel[i];else sel[i]=q+1;table();$(box).children[k.indexOf(i)].focus()})}));$(box).scrollTop=at}
 const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
 function table(){drafts.set(draft(),{give,get});$('pt').textContent=`Trade with ${who(cur.address)}`;$('pa').textContent=lean(cur.colors)+', judging by their cards';
  $('gn').textContent=cur.give.count?'Your spares that they may want.':cur.loose&&Object.keys(cur.give.cards).length?'None of your spares fit what they seem to need, so here are all of them.':'None of your spares fit what they seem to need.';$('tn').textContent=cur.stretch?`They seem to be keeping ${C[must].name}, so this is a bigger ask. You can still make an offer.`:cur.get.count?'Their likely spares that you need.':'They have nothing spare that you need.';side('give',cur.give,give);side('get',cur.get,get);
@@ -263,7 +270,7 @@ function people(){const i=at.card,S=sale(i),c=C[i],H=holders(C,D.wallets,i,me,me
   :[['spare','May have a copy to spare','We guess this from the rest of their cards.'],UNSURE,['using','Probably keeping it','You can still ask, but they may want a better offer before they let it go.']];
  $('hl').replaceChildren(...(S.length?[forSale(S)]:[]),...G.map(([k,t,d])=>[V.filter(h=>h.fit===k),t,d]).filter(([x])=>x.length).map(([x,t,d])=>el('section',{className:'group'},el('h3',{textContent:t}),el('p',{className:'soft',textContent:`${n(x.length,'wallet')}. ${d}`}),el('ul',{},...x.map(h=>holder(h,i))))))}
 
-function forSale(S){const li=x=>el('li',{},el('b',{textContent:x.price?`${x.price} SOL`:'Price unknown'}),el('span',{className:'soft',textContent:x.seller?x.seller===me?'Listed by you':`Listed by ${who(x.seller)}`:''}),el('a',{className:'shop',href:SHOP[x.market]+x.id,target:'_blank',rel:'noopener',textContent:`See it on ${x.market}`})),
+function forSale(S){const li=x=>el('li',{},el('b',{textContent:x.price?`${x.price} SOL`:'Price unknown'}),el('span',{className:'soft',textContent:x.seller?x.seller===me?'Listed by you':`Listed by ${who(x.seller)}`:''},...(x.seller&&x.seller!==me?[cp(x.seller)]:[])),el('a',{className:'shop',href:SHOP[x.market]+x.id,target:'_blank',rel:'noopener',textContent:`See it on ${x.market}`})),
  ul=el('ul',{className:'sale'},...S.slice(0,3).map(li)),more=button(`Show all ${S.length} for sale`,()=>{ul.append(...S.slice(3).map(li));more.remove();ul.children[3].querySelector('a').focus()},'text');
  return el('section',{className:'group'},el('h3',{textContent:'For sale now'}),el('p',{className:'soft',textContent:'Cards can sell or change price between updates. Marketplace fees may be extra.'}),ul,...(S.length>3?[more]:[]))}
 
@@ -275,7 +282,7 @@ function holder(h,i){const kept=h.count-h.spare,up=Math.min(h.spare,Math.max(3,6
  const mix=[...COLORS,'none'].filter(x=>h.tally[x]);
  li.append(el('div',{className:'row'},
   el('div',{className:'hand','aria-hidden':'true'},...Array.from({length:lo},()=>thumb(i,'kept')),...Array.from({length:up},()=>thumb(i,'up')),...(more?[el('b',{textContent:`+${more}`})]:[])),
-  el('div',{},el('h4',{},who(h.address),el('span',{textContent:h.spare?`Holds ${h.count}, may spare ${h.spare}`:`Holds ${h.count}`})),el('p',{textContent:because(h,i)}),
+  el('div',{},el('h4',{},who(h.address),cp(h.address),el('span',{textContent:h.spare?`Holds ${h.count}, may spare ${h.spare}`:`Holds ${h.count}`})),el('p',{textContent:because(h,i)}),
    el('div',{className:'mix','aria-hidden':'true'},...mix.map(x=>el('i',{css:`--c:var(--${x});flex:${h.tally[x]}`}))),el('p',{className:'soft',textContent:makeup(h)})),
   el('div',{className:'back'},el('p',{textContent:say}),...(k.length?[el('div',{'aria-hidden':'true'},...k.map(x=>thumb(x)))]:[])),
   el('div',{className:'acts'},tr,b)),box);

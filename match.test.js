@@ -1,9 +1,12 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { plan, flow, guessColors, partners, suggest, balance, isAddress, tally, holders, ask, others } from './docs/match.js';
+import { plan, flow, guessColors, partners, suggest, balance, isAddress, tally, holders, ask, others, extras } from './docs/match.js';
 const C = [{ color: 'ignis', type: 'Glitch', copies: 150 }, { color: 'nexus', type: 'Glitch', copies: 250 }, { color: 'ignis', type: 'Sun', copies: 600 }, { color: 'ignis', type: 'Sun', copies: 600 }, { color: 'none', type: 'Relic', copies: 100 }];
 test('a deck keeps four copies and gives away other colors', () => {
   const p = plan(C, { 0: 6, 1: 3 }, ['ignis']);
   assert.deepEqual(p.spare, { 0: 2, 1: 3 }); assert.equal(p.want[0], undefined); assert.equal(p.want[2], 22); assert.equal(p.want[4], 1);
+});
+test('extras are copies past four, and never Suns', () => {
+  assert.deepEqual(extras(C, { 0: 6, 1: 4, 2: 30, 4: 5 }), { 0: 2, 4: 1 });
 });
 test('a collector wants one of each and spares duplicates', () => {
   const p = plan(C, { 0: 3 }, []); assert.deepEqual(p.spare, { 0: 2 }); assert.deepEqual(p.want, { 1: 1, 2: 1, 3: 1, 4: 1 });

@@ -20,6 +20,10 @@ export function guessColors(cards, held) {
   return t.total < FEW ? [] : COLORS.filter(k => t[k] / t.total >= 1 / 3);
 }
 
+// Copies beyond what any one deck can hold. Suns have no limit, so they never count.
+export const extras = (cards, held) => Object.fromEntries(Object.entries(held)
+  .filter(([i, n]) => n > COPIES && !isSun(cards[i])).map(([i, n]) => [i, n - COPIES]));
+
 // With colors: building a deck. Without: collecting one of every card.
 export function plan(cards, held, colors) {
   const want = {}, spare = {}, sunGap = {}, sunExtra = {};

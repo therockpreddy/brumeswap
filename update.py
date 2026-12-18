@@ -157,7 +157,8 @@ def players(k, holders):
         with open(path, encoding='utf-8') as f: old = json.load(f)
     count, seen = collections.defaultdict(collections.Counter), {}
     for w, x in old['wallets'].items(): count[w].update({f: x.get(f, 0) for f in ('bought', 'opened', 'spent')})
-    last = {w: x['last'] for w, x in old['wallets'].items() if x.get('last')}      # when each wallet last bought a pack
+    # when each wallet first and last bought a pack
+    first, last = ({w: x[f] for w, x in old['wallets'].items() if x.get(f)} for f in ('first', 'last'))
     # packs bought and opened in each hour (UTC) since launch, by pack type
     hours = collections.defaultdict(lambda: collections.defaultdict(lambda: [0, 0]))
     for h, kinds in old.get('hours', {}).items():
@@ -178,7 +179,7 @@ def players(k, holders):
         for x in filter(None, pool.map(read, todo)):
             w, at = x.pop('wallet'), x.pop('time')
             n = hours[time.strftime('%Y-%m-%dT%H', time.gmtime(at))][x.pop('kind')]; n[0] += x['bought']; n[1] += x['opened']
-            if x['bought']: last[w] = max(at, last.get(w, 0))
+            if x['bought']: first[w], last[w] = min(at, first.get(w, at)), max(at, last.get(w, at))
             count[w].update(x)
     px, legacy = balances(k, PX, 10**9), balances(k, OLD_PX, 1)
     # Finding who holds 11,501 NFTs takes many calls, so do it once an hour and keep the last answer in between
@@ -192,7 +193,7 @@ def players(k, holders):
     waiting |= {w for w, n in legacy.items() if n >= 222 and w not in TEAM and is_person(w)}
     for w in sorted(set(holders) | waiting | set(earned) | set(drop) | {w for w, x in count.items() if x['bought'] or x['opened']}):
         row = {'bought': count[w]['bought'], 'opened': count[w]['opened'], 'spent': round(count[w]['spent'], 2), 'px': px.get(w, 0)}
-        if last.get(w): row['last'] = last[w]
+        if last.get(w): row['first'], row['last'] = first[w], last[w]
         if earned.get(w): row['unclaimed'] = earned[w]
         if drop.get(w): row['gumdrop'] = drop[w]
         if legacy.get(w): row['oldPx'] = legacy[w]

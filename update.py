@@ -11,15 +11,24 @@ import base64, collections, concurrent.futures, datetime, json, os, re, subproce
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CARDS = '7bkPr1jBe9hiVfaqqv428RtJ58sH5BprMJxmB22MF4VS'   # the game's card collection
-# Pack collection, estimated supply (cards on chain for that pack / 6), and test packs
-# the developers minted and burned before launch, which are left out of the counts.
+# Every pack is in one collection, so its type comes from its name. Until 19 December 2026 each prisma pack had a
+# collection of its own, and the ones opened before then are still listed there.
+PACK_GROUPS = [
+    'GqQycVz8bqzH1aPBoVDiJGdnv7LMZ4jaxwTZ6joGBPSK',
+    '7HqJAG96A4whnmAhtrh6vRn8F9EdQiHZ7XHJNzSnSTah',
+    '9ftMfS6uGNq3qB93acNrnUpiV6Y5NKyNdRtpKvbVHiir',
+    '59GbbXQRhDNtMByXYosdUAbjgMw2ThCEC8hdEfeJwic1',
+    'GQVWB4AaaU1gXAwJrRorWLdLAia1h2uu7zoaqeQ65Mef',
+    'Cqc7P9hVorcpnYFgonAsuNa5vvdqndDnBx8vNMgMMBti',
+]
+# The candy machine selling each pack, and the test packs the developers minted and burned before launch, which aren't counted.
 PACKS = {
-    'basic': ('GqQycVz8bqzH1aPBoVDiJGdnv7LMZ4jaxwTZ6joGBPSK', 5491, 9),
-    'foramen': ('7HqJAG96A4whnmAhtrh6vRn8F9EdQiHZ7XHJNzSnSTah', 1066, 1),
-    'fulminis': ('9ftMfS6uGNq3qB93acNrnUpiV6Y5NKyNdRtpKvbVHiir', 1050, 0),
-    'ignis': ('59GbbXQRhDNtMByXYosdUAbjgMw2ThCEC8hdEfeJwic1', 1029, 1),
-    'nexus': ('GQVWB4AaaU1gXAwJrRorWLdLAia1h2uu7zoaqeQ65Mef', 1041, 1),
-    'splendor': ('Cqc7P9hVorcpnYFgonAsuNa5vvdqndDnBx8vNMgMMBti', 1037, 1),
+    'basic': ('HfBbF4iZT948eHnq2wqGwvEzaA52sgTFPa9M722TocYa', 9),
+    'foramen': ('DXH8NjSaPqz447a3y5HvYymbFYLMHrTCpcFLWMfnvweQ', 1),
+    'fulminis': ('5eFFQdJWHV1Nhz7W5hDDikcGKsZ9zen4Du1tUAq5VWjh', 0),
+    'ignis': ('BWns61r6eKxV4urwJEU8HZ6cmz9ktXtq1hJovtX3AdQ7', 1),
+    'nexus': ('BpxgYVf4hwNPHv1pNk7Fs15SDyN6LaHoRakHRA2PU2uz', 1),
+    'splendor': ('TsrAzCiUY8nf6deDAPx8UHwGpbwyvXgKCsYYPt59b12', 1),
 }
 
 # Packs cost 222 PX or 0.2 SOL, paid to the game's treasury. The old PX token can't buy them until it's upgraded 1:1 at sunsstudio.com/upgrade.
@@ -69,13 +78,36 @@ def group(k, collection):
         page += 1
 
 
-def packs(k):
-    out = []
-    for name, (collection, total, tests) in PACKS.items():
-        burnt = [bool(a.get('burnt')) for a in group(k, collection)]     # opening a pack burns it
-        if len(burnt) <= tests: sys.exit(f'no {name} packs came back; keeping the old files')
-        out.append({'type': name, 'total': total, 'minted': len(burnt) - tests, 'opened': sum(burnt) - tests})
+def left(k):
+    """Packs each candy machine still has to sell, by pack type."""
+    found = rpc(k, 'getMultipleAccounts', [[machine for machine, _ in PACKS.values()], {'encoding': 'base64'}])['value']
+    out = {}
+    for name, v in zip(PACKS, found):
+        # layout: header (8), authority (32), mint authority (32), collection (32), sold (8), supply (8), then the pack's name
+        b = base64.b64decode(v['data'][0]) if v else b''
+        if base58(b[72:104]) != PACK_GROUPS[0] or f' {name.title()} Pack'.encode() not in b: raise ValueError(f'the {name} candy machine changed')
+        out[name] = int.from_bytes(b[112:120], 'little') - int.from_bytes(b[104:112], 'little')
     return out
+
+
+def packs(k):
+    """Counts for each pack type, and the type of every pack by its address."""
+    kind, burnt = {}, collections.Counter()
+    for collection in PACK_GROUPS:
+        for a in group(k, collection):
+            name = re.search(r'(\w+) Pack', a['content']['metadata'].get('name') or '')
+            if not name or name[1].lower() not in PACKS: sys.exit('a pack has a name we do not know; keeping the old files')
+            if a['id'] in kind: continue
+            kind[a['id']] = name[1].lower()
+            burnt[kind[a['id']]] += bool(a.get('burnt'))     # opening a pack burns it
+    made = collections.Counter(kind.values())
+    if any(made[name] <= tests for name, (_, tests) in PACKS.items()): sys.exit('some packs did not come back; keeping the old files')
+    minted = {name: made[name] - tests for name, (_, tests) in PACKS.items()}
+    try: total = {name: minted[name] + n for name, n in left(k).items()}
+    except ValueError as e:
+        print('::warning::Kept the old pack supply:', e)
+        with open(os.path.join(ROOT, 'docs', 'packs.json'), encoding='utf-8') as f: total = {p['type']: p['total'] for p in json.load(f)['packs']}
+    return [{'type': name, 'total': total[name], 'minted': minted[name], 'opened': burnt[name] - tests} for name, (_, tests) in PACKS.items()], kind
 
 
 def history(k, collection, last):
@@ -150,7 +182,7 @@ def gumdrop(k):
     return dict(out)
 
 
-def players(k, holders):
+def players(k, holders, kind):
     """Packs bought and opened and PX spent and left, by wallet. Adds only what is new to the saved counts."""
     path, old = os.path.join(ROOT, 'docs', 'players.json'), {'seen': {}, 'wallets': {}}
     if '--recount' not in sys.argv and os.path.exists(path):
@@ -163,22 +195,23 @@ def players(k, holders):
     hours = collections.defaultdict(lambda: collections.defaultdict(lambda: [0, 0]))
     for h, kinds in old.get('hours', {}).items():
         for name, n in kinds.items(): hours[h][name] = list(n)
-    kind = {c: name for name, (c, _, _) in PACKS.items()}
-    groups, todo = [c for c, _, _ in PACKS.values()], []
-    for c in groups:
+    todo = {}      # a dict, because a transaction that touches two pack collections is listed under both
+    for c in PACK_GROUPS:
         new, seen[c] = history(k, c, old['seen'].get(c))
-        todo += [(c, x) for x in new]
-    def read(job):
-        c, sig = job
+        todo.update(dict.fromkeys(new))
+    def read(sig):
         t = rpc(k, 'getTransaction', [sig, {'encoding': 'jsonParsed', 'commitment': 'finalized', 'maxSupportedTransactionVersion': 1}])
         if not t: sys.exit('a pack transaction could not be read')
         keys = [x['pubkey'] for x in t['transaction']['message']['accountKeys']]
-        # one that touches two pack collections is listed under both, so count it under the first
-        return {**receipt(t), 'kind': kind[c], 'time': t['blockTime']} if next(x for x in groups if x in keys) == c else None
+        out, kinds = receipt(t), collections.Counter(kind[x] for x in keys if x in kind)
+        # a pack too new to be in the list: stop, and count it on the next refresh
+        if sum(kinds.values()) < out['bought'] + out['opened']: sys.exit('a new pack is not listed yet')
+        return {**out, 'kinds': kinds, 'time': t['blockTime']}
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
-        for x in filter(None, pool.map(read, todo)):
+        for x in pool.map(read, todo):
             w, at = x.pop('wallet'), x.pop('time')
-            n = hours[time.strftime('%Y-%m-%dT%H', time.gmtime(at))][x.pop('kind')]; n[0] += x['bought']; n[1] += x['opened']
+            for name, n in x.pop('kinds').items():
+                if x['bought'] or x['opened']: hours[time.strftime('%Y-%m-%dT%H', time.gmtime(at))][name][0 if x['bought'] else 1] += n
             if x['bought']: first[w], last[w] = min(at, first.get(w, at)), max(at, last.get(w, at))
             count[w].update(x)
     px, legacy = balances(k, PX, 10**9), balances(k, OLD_PX, 1)
@@ -198,7 +231,7 @@ def players(k, holders):
         if drop.get(w): row['gumdrop'] = drop[w]
         if legacy.get(w): row['oldPx'] = legacy[w]
         wallets[w] = row
-    return {'seen': seen, 'unclaimedAt': checked, 'hours': {h: {k: v for k, v in sorted(x.items())} for h, x in sorted(hours.items())}, 'wallets': wallets}
+    return {'byName': True, 'seen': seen, 'unclaimedAt': checked, 'hours': {h: {k: v for k, v in sorted(x.items())} for h, x in sorted(hours.items())}, 'wallets': wallets}
 
 
 def prices():
@@ -292,10 +325,10 @@ def check(k):
 if __name__ == '__main__':
     k = key()
     if '--check' in sys.argv: check(k); sys.exit()
-    data, sold = build(k), packs(k)
+    data, (sold, kind) = build(k), packs(k)
     W = data['wallets'].values()
     try:      # extra, so the rest is still published if this can't be read
-        who = {'generated': data['generated'], **players(k, data['wallets'])}
+        who = {'generated': data['generated'], **players(k, data['wallets'], kind)}
         bought, opened = (sum(x[f] for x in who['wallets'].values()) for f in ('bought', 'opened'))
         print(bought, 'packs bought and', opened, 'opened;', len(who['wallets']), 'wallets with cards, packs or PX')
         if abs(bought - sum(p['minted'] for p in sold)) > 25 or abs(opened - sum(p['opened'] for p in sold)) > 25:

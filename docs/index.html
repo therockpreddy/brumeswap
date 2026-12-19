@@ -70,7 +70,8 @@ footer{background:var(--dusk);color:#e3e0ee;padding-block:32px 44px;font-size:15
 .deep header .in{display:grid;grid-template-columns:1fr minmax(0,540px);gap:0 32px;align-items:end;padding-block:18px 14px}.deep h1{font-size:40px;align-self:center}.deep #say{grid-column:1/-1}
 #holders{padding-block:22px 64px}#holders h2:focus,#pt:focus,#fh:focus{outline:none}#holders .text{min-height:44px}#holders .subject .text{min-height:0}
 .spread{display:grid;grid-template-columns:252px minmax(0,1fr);gap:28px 44px;align-items:start;margin-top:8px}
-.subject{position:sticky;top:76px}.subject .art{width:210px;margin:0 0 16px}.subject h2{margin-bottom:8px}.subject dl+p{margin-top:16px}.subject p+p,.subject div+p{margin-top:12px}
+.subject{position:sticky;top:76px}.subject .art{width:210px;margin:0 0 16px}button.art{border:0;padding:0;min-height:0;cursor:zoom-in}
+#big{border:0;padding:0;background:none;max-width:none;max-height:none;overflow:visible;text-align:center}#big::backdrop{background:#1f1c33e6}#big,#big::backdrop{cursor:zoom-out}#big .art{margin:0 0 12px}#big :focus-visible{outline-color:#f2d98b}.subject h2{margin-bottom:8px}.subject dl+p{margin-top:16px}.subject p+p,.subject div+p{margin-top:12px}
 .group+.group{margin-top:40px}.group>p{margin-top:6px}.group ul{list-style:none;margin:14px 0 0;padding:0}
 .hold{border-top:2px solid var(--dusk);padding:18px 0 20px;scroll-margin-top:64px}
 .row{display:grid;grid-template-columns:148px minmax(0,1fr) minmax(0,236px);gap:14px 24px;align-items:start}
@@ -107,12 +108,13 @@ footer{background:var(--dusk);color:#e3e0ee;padding-block:32px 44px;font-size:15
 
 <section class="find" id="find"><div class="in"><h2 id="fh" tabindex="-1">Look up a card</h2><p class="soft" id="fp"></p>
 <div class="chips" id="fc" role="group" aria-label="Filter by prisma"></div>
-<div class="bar"><input type="search" id="q" placeholder="Card name or rules text" aria-label="Card name or rules text"><select id="own" aria-label="Filter by what you own" hidden></select><select id="ft" aria-label="Filter by card type"></select><label class="check"><input type="checkbox" id="fs"> For sale</label></div>
+<div class="bar"><input type="search" id="q" placeholder="Card name or rules text" aria-label="Card name or rules text"><select id="own" aria-label="Filter by what you own" hidden></select><select id="ft" aria-label="Filter by card type"></select><select id="fk" aria-label="Filter by cost"></select><label class="check"><input type="checkbox" id="fs"> For sale</label></div>
 <p class="soft" style="margin-bottom:14px"><span id="fn" role="status"></span> <button class="text" type="button" id="cpl" style="min-height:0" hidden>Copy this list</button></p><div class="wall" id="wall"></div><p style="margin-top:22px"><button id="more">Show more cards</button></p></div></section>
 
 <section id="holders" aria-labelledby="hn" hidden><div class="in"><button class="text" type="button" id="hb">Back to card lookup</button>
-<div class="spread"><div class="subject"><span class="art" id="ha"></span><div><h2 id="hn" tabindex="-1"></h2><p class="soft" id="hk"></p><p id="ht"></p><dl class="facts" id="hd"></dl><p id="hs"></p><p id="hy"></p><p id="hm" class="soft"></p></div></div><div><label class="check" id="hal"><input type="checkbox" id="hall" checked> Include holders probably keeping it</label><div id="hl"></div></div></div></div></section>
+<div class="spread"><div class="subject"><button type="button" class="art" id="ha" aria-haspopup="dialog"></button><div><h2 id="hn" tabindex="-1"></h2><p class="soft" id="hk"></p><p id="ht"></p><dl class="facts" id="hd"></dl><p id="hs"></p><p id="hy"></p><p id="hm" class="soft"></p></div></div><div><label class="check" id="hal"><input type="checkbox" id="hall" checked> Include holders probably keeping it</label><div id="hl"></div></div></div></div></section>
 </main>
+<dialog id="big"><span class="art" id="bi" role="img"></span><button type="button" id="bx">Close</button></dialog>
 <footer><div class="in"><p id="age"></p><p>Suggestions are guesses from what each wallet holds. Brumeswap can’t tell whether someone wants to trade, and it compares cards only by how many will be printed, not how strong they are, so ask first, and check that they still own the card before you agree.</p><p>Brumeswap never connects to your wallet and can’t move cards. The address you enter is remembered only in your browser. Never share your seed phrase with anyone who offers a trade.</p><p>Made by a fan. Not an official Myths of Brume site. <a href="https://github.com/therockpreddy/brumeswap">See the code on GitHub</a></p></div></footer>
 
 <script type="module">
@@ -181,19 +183,22 @@ $('copy').onclick=e=>{const l=o=>Object.entries(o).map(([i,q])=>`- ${q}x ${C[i].
 
 const ENT=['Cultist','Forger','Librarian','Wanderer'],kind=c=>c.type.startsWith('Locus')?'Locus':ENT.includes(c.type)?'Entity':c.type;
 const TYPES=[['','All types'],['Entity','Entities'],...ENT.map(x=>[x,`Entities: ${x}s`]),['Locus','Loci'],['Action','Actions'],['Glitch','Glitches'],['Phenomenon','Phenomena'],['Relic','Relics'],['Sun','Suns']];
+/* prisma needed to play a card; the Cache discard on a locus isn't counted */
+const price=c=>c.cost?c.cost.split(', discard')[0].match(/\d+/g).reduce((s,x)=>s+ +x,0):0;
+$('fk').append(...[['','Any cost'],...[1,2,3,4,5].map(x=>[x,`Costs ${x}`]),[0,'No cost']].map(([v,t])=>el('option',{value:String(v),textContent:t})));
 $('ft').append(...TYPES.map(([v,t])=>el('option',{value:v,textContent:t})));
 function hues(){$('fc').replaceChildren(...[['','All prisma'],...COLORS.map(k=>[k,cap(k)]),['none','No prisma']].map(([k,t])=>{const b=el('button',{type:'button','aria-pressed':String(hue===k),onclick:()=>{hue=k;shown=24;hues();wall();$('fc').children[['',...COLORS,'none'].indexOf(k)].focus()}});if(k)b.append(el('i',{css:`--c:var(--${k})`}));b.append(t);return b}))}
 hues();
 function show(v){if(deep())visit({card:null},'find');reset(v);go('find');$('fh').focus({preventScroll:true})}
-function reset(to='all'){own=to;$('q').value='';$('ft').value='';hue='';$('fs').checked=false;shown=24;hues();wall()}
-function wall(){const ty=$('ft').value;const t=$('q').value.trim().toLowerCase(),o=!me?'all':own==='need'&&!cols.length?'none':own,need=o==='need',gone=o==='none',have=o==='have',extra=o==='extra',X=me?extras(C,D.wallets[me].cards):{};$('own').hidden=!me;
+function reset(to='all'){own=to;$('q').value='';$('ft').value=$('fk').value='';hue='';$('fs').checked=false;shown=24;hues();wall()}
+function wall(){const ty=$('ft').value,co=$('fk').value;const t=$('q').value.trim().toLowerCase(),o=!me?'all':own==='need'&&!cols.length?'none':own,need=o==='need',gone=o==='none',have=o==='have',extra=o==='extra',X=me?extras(C,D.wallets[me].cards):{};$('own').hidden=!me;
  $('own').replaceChildren(...[['all','All cards'],...(cols.length?[['need','Cards I need for my deck']]:[]),['have','My cards'],['extra',`Extra copies (more than ${COPIES})`],['none','Cards I’m missing']].map(([value,textContent])=>el('option',{value,textContent})));$('own').value=o;
  
  $('fh').textContent=need?'Cards you need':gone?'Cards you’re missing':have?'Your cards':extra?'Your extra copies':'Look up a card';$('fp').textContent=(gone?`You don’t have a revealed copy of these.${D.wallets[me].hidden?' Your face-down cards could include some of them.':''} `:extra?`A deck can hold up to ${COPIES} of a card, so one deck can never use these. Suns aren’t counted because they have no limit. `:'')+(me?'Select a card to see who holds it, who may spare it and what they may want back.':'Select a card to see who holds it and what they may want back. Enter your wallet above to match your own spares.');
- const named=i=>C[i].name.toLowerCase().includes(t),held=i=>Object.values(D.wallets).reduce((s,w)=>s+(w.cards[i]||0),0),sup=i=>[`${n(held(i),'copy').replace('copys','copies')} in ${n(Object.values(D.wallets).filter(w=>w.cards[i]).length,'wallet')}`,sale(i).length?`${sale(i).length} for sale`:''],k=C.map((c,i)=>i).filter(i=>(!t||named(i)||C[i].text?.toLowerCase().includes(t))&&(!$('fs').checked||sale(i).length)&&(!need||mine.want[i])&&(!gone||!D.wallets[me].cards[i])&&(!have||D.wallets[me].cards[i])&&(!extra||X[i])&&(!hue||C[i].color===hue)&&(!ty||kind(C[i])===ty||C[i].type===ty)).sort((a,b)=>(t?named(b)-named(a):0)||C[a].copies-C[b].copies||held(a)-held(b));seen=k;$('cpl').hidden=!me||o==='all'||!k.length;
+ const named=i=>C[i].name.toLowerCase().includes(t),held=i=>Object.values(D.wallets).reduce((s,w)=>s+(w.cards[i]||0),0),sup=i=>[`${n(held(i),'copy').replace('copys','copies')} in ${n(Object.values(D.wallets).filter(w=>w.cards[i]).length,'wallet')}`,sale(i).length?`${sale(i).length} for sale`:''],k=C.map((c,i)=>i).filter(i=>(!t||named(i)||C[i].text?.toLowerCase().includes(t))&&(!$('fs').checked||sale(i).length)&&(!need||mine.want[i])&&(!gone||!D.wallets[me].cards[i])&&(!have||D.wallets[me].cards[i])&&(!extra||X[i])&&(!co||price(C[i])===+co)&&(!hue||C[i].color===hue)&&(!ty||kind(C[i])===ty||C[i].type===ty)).sort((a,b)=>(t?named(b)-named(a):0)||C[a].copies-C[b].copies||held(a)-held(b));seen=k;$('cpl').hidden=!me||o==='all'||!k.length;
  $('wall').replaceChildren(...k.slice(0,shown).map(i=>{const y=me?D.wallets[me].cards[i]||0:0;const k=sup(i),b=tile(i,k,false,()=>visit({card:i}),`${k.filter(Boolean).join(', ')}${me?`, you have ${y}`:''}. See who holds it`);b.id='card'+i;if(y)b.querySelector('small').before(el('small',{className:'own',textContent:extra?`${X[i]} extra, you have ${y}`:`You have ${y}`}));return b}));
  $('fn').textContent=k.length?n(k.length,need?'card you need':'card').replace('card you needs','cards you need')+(gone?' missing':have?`, ${n(k.reduce((s,i)=>s+D.wallets[me].cards[i],0),'copy').replace('copys','copies')}`:extra?`, ${n(k.reduce((s,i)=>s+X[i],0),'extra copy').replace('copys','copies')}`:''):gone?'You aren’t missing any cards that match. ':need?'None of the cards you need match. ':extra?'No extra copies match. ':'No cards match. ';if(!k.length)$('fn').append(el('button',{className:'text',type:'button',textContent:'Show all cards',css:'min-height:0',onclick:()=>reset()}));$('more').hidden=k.length<=shown}
-$('q').oninput=$('fs').onchange=$('ft').onchange=()=>{shown=24;wall()};$('own').onchange=e=>{own=e.target.value;shown=24;wall()};
+$('q').oninput=$('fs').onchange=$('ft').onchange=$('fk').onchange=()=>{shown=24;wall()};$('own').onchange=e=>{own=e.target.value;shown=24;wall()};
 $('cpl').onclick=e=>copy(e.currentTarget,`Myths of Brume cards ${({none:'I’m missing',have:'I’m holding',extra:'I have extra copies of'})[$('own').value]||'I’m looking for'}\n`+[...COLORS,'none'].map(k=>[k,seen.filter(i=>C[i].color===k)]).filter(([,x])=>x.length).map(([k,x])=>`\n${k==='none'?'No prisma':cap(k)}\n${x.map(i=>`- ${$('own').value==='have'?D.wallets[me].cards[i]+'x ':$('own').value==='extra'?extras(C,D.wallets[me].cards)[i]+'x ':''}${C[i].name} (${C[i].id})`).join('\n')}\n`).join(''));
 $('more').onclick=()=>{shown+=48;wall()};
 
@@ -221,7 +226,7 @@ function jump(id){const s=document.documentElement.style;s.scrollBehavior='auto'
 function visit(to,target){remember();const from=deep()?at.card:null,wasHome=at.card==null;at={card:null,holder:null,trade:false,...to};history.pushState({brume:1,...at,me,from,up:at.card!=null&&!at.trade&&wasHome,y:0},'',address());render();
  jump(at.trade?'table':target);if(at.trade)$('pt').focus({preventScroll:true});else if(deep())$('hn').focus({preventScroll:true})}
 function render(){
- if(at.trade&&!me)at.trade=false;const d=deep();document.body.classList.toggle('deep',d);
+ $('big').close();if(at.trade&&!me)at.trade=false;const d=deep();document.body.classList.toggle('deep',d);
  $('holders').hidden=!d;$('find').hidden=d;$('mine').hidden=d||!me;$('goT').hidden=$('goM').hidden=!me;pending=null;
  document.title=at.card!=null?`${C[at.card].name}, Brumeswap trade finder`:'Brumeswap trade finder';
  if(d)people();else if(me&&(at.trade?must!==at.card||asked!==at.holder||cur?.address!==at.holder:must!=null)){must=at.trade?at.card:null;asked=at.trade?at.holder:null;refresh(asked)}}
@@ -238,6 +243,10 @@ addEventListener('popstate',e=>{if(!D)return;clearTimeout(idle);const was=deep()
  if(deep())$('hn').focus({preventScroll:true});else if(at.card==null&&was!=null)$('card'+was)?.focus({preventScroll:true})});
 $('hb').onclick=()=>history.state?.up?history.back():visit({card:null},'find');
 $('bk').onclick=()=>history.state?.from===must?history.back():visit({card:must,holder:asked});
+
+/* the card up close, scaled by whole screen pixels so the pixel art stays sharp; a tap anywhere closes it */
+$('ha').onclick=()=>{const r=devicePixelRatio||1,k=Math.max(1,Math.floor(Math.min(4,(innerWidth-32)/140,(innerHeight-90)/196)*r)/r),b=$('bi');b.style.cssText=`width:${140*k}px;height:${196*k}px;${pos(at.card)}`;b.ariaLabel=C[at.card].name;$('big').showModal()};
+$('big').onclick=()=>{$('big').close();$('ha').focus({preventScroll:true})};
 
 /* words for each guess */
 function because(h,i){const c=C[i],t=h.tally.total,few=t<12,b=names(h.colors);return{
@@ -258,7 +267,7 @@ function wants(h,i){const k=(h.even.length?h.even:h.back).slice(0,3),nm=list2([.
 
 function people(){const i=at.card,S=sale(i),c=C[i],H=holders(C,D.wallets,i,me,me?mine:undefined),y=me?D.wallets[me].cards[i]||0:0,
   all=H.reduce((s,h)=>s+h.count,y),sp=H.filter(h=>h.spare).length,w=H.length+(y?1:0);
- $('ha').style.backgroundPosition=art(i);$('hn').textContent=c.name;$('hk').textContent=`${c.color==='none'?'No prisma':cap(c.color)}, ${c.type.replace(', ',' ').toLowerCase()}`;
+ $('ha').style.backgroundPosition=art(i);$('ha').ariaLabel=`Enlarge ${c.name}`;$('hn').textContent=c.name;$('hk').textContent=`${c.color==='none'?'No prisma':cap(c.color)}, ${c.type.replace(', ',' ').toLowerCase()}`;
  $('ht').textContent=c.text||'';$('ht').hidden=!c.text;
  $('hd').replaceChildren(...facts(c.cost&&['Cost',c.cost],...['attack','defense','block'].map(k=>k in c&&[cap(k),String(c[k])]),['Number',c.id],['Print run',String(c.copies)],['Revealed',w?`${all} in ${n(w,'wallet')}`:'0'],['For sale',String(S.length)],me&&['You have',String(y)]));
  $('hs').textContent=!w?S.length?'No player’s wallet holds a revealed copy right now.':'Nobody holds a revealed copy right now.':!H.length?'You’re the only holder.':H.length===1?(sp?`${y?'The other':'The only'} holder may be able to spare it.`:H[0].fit==='unsure'?'It’s hard to say if the holder would part with it.':`${y?'The other':'The only'} holder is probably keeping it.`):sp===0?(H.some(h=>h.fit==='unsure')?'No holder looks like they have a clear spare.':'All the holders are probably keeping it.'):`${sp===H.length?`All ${sp}`:sp} ${y?'other ':''}${sp===1?'holder':'holders'} may have a copy to spare.`;

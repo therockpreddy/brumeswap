@@ -4,7 +4,7 @@ A trade finder for [Myths of Brume](https://mythsofbrume.com), a two-player trad
 
 **Try it: https://therockpreddy.github.io/brumeswap/**
 
-Enter a wallet address to see which players hold cards you need and could use your spares. Pick the cards for each side, then copy the offer and send it to them. You can also see all your cards, or every card your collection is missing, and copy the list, or look up cards by name, prisma or type. Each card has its own page showing everyone who holds it, who may be able to spare it and what they may want back, with a link you can share, such as `#card=MOB-181`.
+Enter a wallet address to see which players hold cards you need and could use your spares. Pick the cards for each side, then copy the offer and send it to them. You can also see all your cards, or every card your collection is missing, and copy the list, or look up cards by name, rules text, prisma or type. Each card has its own page showing everyone who holds it, who may be able to spare it and what they may want back, with a link you can share, such as `#card=MOB-181`.
 
 Brumeswap only reads public data. It never connects to a wallet, and it can't move cards.
 
@@ -22,7 +22,7 @@ Solana → update.py → docs/data.json → GitHub Pages → docs/match.js in th
 | `docs/match.js` | The matching rules, with no page code, so you can reuse them elsewhere |
 | `docs/index.html` | The page: layout, styles and interface |
 | `docs/stats.html` | Pack stats: how many of each pack are minted, opened and left, and packs and PX by wallet |
-| `docs/cards.json` | The 300 cards: ID, name, prisma (as `color`), type and print run |
+| `docs/cards.json` | The 300 cards: ID, name, prisma (as `color`), type, print run, cost, attack, defense, block and rules text. Prisma symbols are written out as words |
 | `docs/names.json` | Names to show beside a wallet address, taken from the game's leaderboard on 15 December 2026, or the main `.sol` name its owner chose, as of 16 December. Players can change their names, so the address is always shown too. `pool` marks an address that isn't a player, such as the Suns Swap wallets. It is listed, but never counted as able to buy a pack. To add, fix or remove one, open an issue or edit this file. `"market": true` marks a marketplace's holding account, whose cards are shown as for sale and left out of trades |
 | `docs/cards.webp` | Card pictures in one image, 20 across and 15 down, 140×196 pixels each, in the same order as `cards.json` |
 | `match.test.js` | Tests for the matching rules, including a run against the current data |

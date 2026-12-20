@@ -24,7 +24,9 @@ Solana → update.py → docs/data.json → GitHub Pages → docs/match.js in th
 | `docs/stats.html` | Pack stats: how many of each pack are minted, opened and left, and packs and PX by wallet |
 | `docs/cards.json` | The 300 cards: ID, name, prisma (as `color`), type, print run, cost, attack, defense, block and rules text. Prisma symbols are written out as words |
 | `docs/names.json` | Names to show beside a wallet address, taken from the game's leaderboard on 15 December 2026, or the main `.sol` name its owner chose, as of 16 December. Players can change their names, so the address is always shown too. `pool` marks an address that isn't a player, such as the Suns Swap wallets. It is listed, but never counted as able to buy a pack. To add, fix or remove one, open an issue or edit this file. `"market": true` marks a marketplace's holding account, whose cards are shown as for sale and left out of trades |
-| `docs/cards.webp` | Card pictures in one image, 20 across and 15 down, 140×196 pixels each, in the same order as `cards.json` |
+| `docs/cards.webp` | Card pictures in one image, 20 across and 15 down, 140×196 pixels each, in the same order as `cards.json`. Saved without loss, because the download buttons cut their pictures from it |
+| `docs/suns.webp` | The art hidden behind the symbol on the 15 Suns, 140×27 pixels each, stacked in card order. Used for “Download art” |
+| `docs/decks.json` | The five free daily decks, in the order the game rotates them, as of 20 December 2026. `cards` works like it does in `data.json` |
 | `match.test.js` | Tests for the matching rules, including a run against the current data |
 | `.github/workflows/site.yml` | Refreshes the data about every 5 minutes, runs the tests and publishes the site |
 

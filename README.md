@@ -6,6 +6,8 @@ A trade finder for [Myths of Brume](https://mythsofbrume.com), a two-player trad
 
 Enter a wallet address to see which players hold cards you need and could use your spares. Pick the cards for each side, then copy the offer and send it to them. You can also see all your cards, or every card your collection is missing, and copy the list, or look up cards by name, rules text, prisma or type. Each card has its own page showing everyone who holds it, who may be able to spare it and what they may want back, with a link you can share, such as `#card=MOB-181`.
 
+**Swap offers** lists the open offers on the game's own swap board, and with your wallet entered, shows which ones you have the cards for. Each one links to the game, where you accept it.
+
 Brumeswap only reads public data. It never connects to a wallet, and it can't move cards.
 
 ## How it works
@@ -19,6 +21,7 @@ Solana → update.py → docs/data.json → GitHub Pages → docs/match.js in th
 | File | What it does |
 |---|---|
 | `update.py` | Reads every revealed card and its owner, and writes `docs/data.json`. Counts packs and writes `docs/packs.json`, and packs and PX by wallet in `docs/players.json`. Uses only the Python standard library |
+| `docs/swaps.json` | Open offers on the game's swap board, rewritten at each refresh |
 | `docs/match.js` | The matching rules, with no page code, so you can reuse them elsewhere |
 | `docs/index.html` | The page: layout, styles and interface |
 | `docs/stats.html` | Pack stats: how many of each pack are minted, opened and left, and packs and PX by wallet |
@@ -37,6 +40,8 @@ Solana → update.py → docs/data.json → GitHub Pages → docs/match.js in th
 ```
 
 `listed` holds cards that are for sale: position in `cards.json` (`null` if face down), the card's address, the marketplace, and the price in SOL and seller when they can be read. Magic Eden prices come from its free public feed, and Tensor prices from Tensor's accounts on the blockchain. Neither needs a marketplace key.
+
+`swaps.json` comes from the swap program on Solana (`SWAPS` in `update.py`), not from the game's website. Each offer has its address (`id`), who made it (`by`), when it ends (`until`, Unix time), the cards offered (`give`; `any` means the taker picks one) and the cards asked for. `want` has a list for each card asked for, and any card on that list will do. Offers that have ended, or whose cards have moved, are left out. `offers` is `null` if they couldn't be read.
 
 `players.json` has, for each wallet, packs `bought` and `opened`, PX `spent` on packs, and `px` left in the wallet (`oldPx` is the legacy PX token, which has to be upgraded 1:1 before it can buy packs). `unclaimed` is PX earned by the Critters Cult, Suns Saga and Solsunsets NFTs the wallet holds now, refreshed about once an hour (`unclaimedAt`). `gumdrop` is legacy PX the wallet can still claim, from the allocations in `gumdrop.json`. `first` and `last` are when the wallet first and last bought a pack (Unix time). It also lists wallets that hold or have earned PX but haven't bought a pack, leaving out trading pools and the game's own wallets. Packs are counted from the pack transactions since launch. `hours` has packs `[bought, opened]` by pack type for each hour (UTC). `byName` marks counts made since pack types began coming from pack names. `seen` marks the last transaction counted, so each refresh only reads newer ones. `python update.py --recount` starts again from launch and takes several minutes.
 

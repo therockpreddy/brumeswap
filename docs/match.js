@@ -163,3 +163,48 @@ export function others(cards, wallets, me, myPlan, list) {
   }
   return out.sort((a, b) => b.get.count - a.get.count || b.give.count - a.give.count || (a.address < b.address ? -1 : 1));
 }
+
+// ---- Swap offers ----
+
+// The cards this wallet could hand over to accept an offer, one for each card asked for, or null if it can't.
+// `want` lists the cards that would do for each one, and the same copy can't be used twice.
+export function payment(offer, held) {
+  const used = {}, paid = offer.want.map(() => null);
+  const place = (slot, tried) => offer.want[slot].some(i => {
+    if (!held[i] || tried.has(i)) return false;
+    tried.add(i);
+    if ((used[i] ||= []).length < held[i]) { used[i].push(slot); paid[slot] = i; return true; }
+    // every copy is taken, so see if one of those slots can use another card
+    return used[i].some((other, j) => { if (!place(other, tried)) return false; used[i][j] = slot; paid[slot] = i; return true; });
+  });
+  return offer.want.every((_, slot) => place(slot, new Set())) ? paid : null;
+}
+
+// What an offer means for a wallet with this plan: can it pay at all, can it pay with spares alone,
+// and which of the offered cards does it need?
+//   fit: 'good'  needs a card on offer and can pay with spares
+//        'can'   can pay, but only with a card it wants to keep, or for cards it doesn't need
+//        null    doesn't have the cards
+export function judge(offer, held, myPlan) {
+  const spare = payment(offer, myPlan.spare), pay = spare || payment(offer, held), need = offer.give.filter(i => myPlan.want[i]);
+  return { pay, spare: !!spare, need, fit: !pay ? null : spare && need.length ? 'good' : 'can' };
+}
+
+// Starting from what you can spare: for each such card, how many wallets may want it, what they may give for it
+// (card: the wallets that could), and the open swap offers it would pay for alone. Wallets with too few cards to read are skipped.
+export function fetches(cards, wallets, offers, me, myPlan) {
+  const out = {};
+  for (const i of Object.keys(myPlan.spare)) out[i] = { wants: 0, gets: {}, offers: offers.filter(o => o.by !== me && o.want.length === 1 && o.want[0].includes(+i)) };
+  for (const [address, w] of Object.entries(wallets)) {
+    if (address === me || tally(cards, w.cards).total < FEW) continue;
+    const p = plan(cards, w.cards, guessColors(cards, w.cards)), back = Object.keys(flow(cards, p, myPlan).cards);
+    for (const i of Object.keys(flow(cards, myPlan, p).cards)) {
+      out[i].wants++;
+      for (const x of back) if (x !== i) (out[i].gets[x] ||= []).push(address);
+    }
+  }
+  return out;
+}
+
+// How a card compares by print run with the one you'd give for it
+export const against = (cards, give, get) => gap(cards, give, get) <= 1.15 ? 'even' : cards[get].copies > cards[give].copies ? 'common' : 'rare';

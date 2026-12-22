@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { plan, flow, guessColors, partners, suggest, balance, isAddress, tally, holders, ask, others, extras } from './docs/match.js';
+import { plan, flow, guessColors, partners, suggest, balance, isAddress, tally, holders, ask, others, extras, payment, judge, fetches, against } from './docs/match.js';
 const C = [{ color: 'ignis', type: 'Glitch', copies: 150 }, { color: 'nexus', type: 'Glitch', copies: 250 }, { color: 'ignis', type: 'Sun', copies: 600 }, { color: 'ignis', type: 'Sun', copies: 600 }, { color: 'none', type: 'Relic', copies: 100 }];
 test('a deck keeps four copies and gives away other colors', () => {
   const p = plan(C, { 0: 6, 1: 3 }, ['ignis']);
@@ -69,4 +69,35 @@ test('live data: marketplaces are never treated as players', () => {
     assert.ok(isAddress(x.id) && ['Magic Eden', 'Tensor'].includes(x.market));
     assert.ok(x.card === null || (x.card >= 0 && x.card < 300)); assert.ok(x.price === undefined || (x.price > 0 && isAddress(x.seller)));
   }
+});
+test('a swap offer needs a different copy for each card it asks for', () => {
+  const pay = (want, held) => payment({ want }, held);
+  assert.deepEqual(pay([[1]], { 1: 1 }), [1]); assert.equal(pay([[1]], { 2: 5 }), null);
+  assert.equal(pay([[1], [1]], { 1: 1 }), null); assert.deepEqual(pay([[1], [1]], { 1: 2 }), [1, 1]);
+  assert.deepEqual(pay([[1, 2], [1]], { 1: 1, 2: 1 }), [2, 1]);
+  assert.deepEqual(pay([[1, 2], [2, 3], [1]], { 1: 1, 2: 1, 3: 1 }), [2, 3, 1]);
+  assert.equal(pay([[1, 2], [1, 2], [1, 2]], { 1: 1, 2: 1 }), null);
+});
+test('live swap offers name real cards', () => {
+  const { offers } = JSON.parse(fs.readFileSync('docs/swaps.json'));
+  for (const o of offers || []) {
+    assert.ok(isAddress(o.id) && isAddress(o.by) && o.until > 0 && o.give.length && o.want.length);
+    for (const i of [...o.give, ...o.want.flat()]) assert.ok(Number.isInteger(i) && i >= 0 && i < 300);
+  }
+});
+test('a swap offer is a good match only when you need it and can spare the price', () => {
+  const held = { 0: 1, 1: 2 }, p = plan(C, held, ['ignis']), fit = (give, want) => judge({ give, want }, held, p).fit;
+  assert.equal(fit([0], [[1]]), 'good');      // needs more of 0, and 1 is outside its prisma
+  assert.equal(fit([4], [[0]]), 'can');       // would give away a card the deck uses
+  assert.equal(fit([1], [[1]]), 'can');       // doesn't need what's on offer
+  assert.equal(fit([0], [[4]]), null);
+});
+test('a spare card shows who may want it, what they may give and the offers it pays for', () => {
+  // me: Ignis, with Nexus cards to spare. them: Nexus, with Ignis cards to spare. few: too small to read
+  const W = { me: { cards: { 0: 1, 1: 3, 2: 22 } }, them: { cards: { 0: 2, 1: 1, 4: 1, 3: 0 } }, few: { cards: { 0: 5 } } };
+  W.them.cards[1] = 1; C.push({ color: 'nexus', type: 'Sun', copies: 600 }); W.them.cards[5] = 22; delete W.them.cards[3];
+  const p = plan(C, W.me.cards, ['ignis']), O = [{ by: 'x', give: [0], want: [[1, 4]] }, { by: 'x', give: [0], want: [[1], [1]] }, { by: 'me', give: [0], want: [[1]] }];
+  const f = fetches(C, W, O, 'me', p); C.pop();
+  assert.equal(f[1].wants, 1); assert.deepEqual(f[1].gets, { 0: ['them'] }); assert.deepEqual(f[1].offers, [O[0]]); assert.equal(f[0], undefined);
+  assert.equal(against(C, 1, 0), 'rare'); assert.equal(against(C, 0, 1), 'common'); assert.equal(against(C, 2, 3), 'even');
 });

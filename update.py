@@ -1,4 +1,4 @@
-"""Refresh docs/data.json, docs/packs.json and docs/players.json from the Solana blockchain. Read-only.
+"""Refresh docs/data.json, docs/swaps.json, docs/packs.json and docs/players.json from the Solana blockchain. Read-only.
 
   python update.py          refresh the files
   python update.py --recount   the same, but count every pack bought and opened again from launch
@@ -7,7 +7,7 @@
 The Helius key comes from HELIUS_KEY, or from the file named in HELIUS_KEY_FILE
 (default: ../helius.api.txt). It must stay outside this folder.
 """
-import base64, collections, concurrent.futures, datetime, json, os, re, subprocess, sys, time, urllib.request
+import base64, collections, concurrent.futures, datetime, hashlib, json, os, re, subprocess, sys, time, urllib.request
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CARDS = '7bkPr1jBe9hiVfaqqv428RtJ58sH5BprMJxmB22MF4VS'   # the game's card collection
@@ -46,6 +46,13 @@ LAUNCH = 1797350400        # 15 December 2026, 16:00 UTC; anything earlier is th
 TENSOR = 'TCMPhJdwDryooaGtiocG1u3xcYbRpiJzb283XfCZsDp'
 PROGRAMS = {TENSOR: 'Tensor', 'TAMM6ub33ij1mbetoMyVBLeKY5iP41i4UPUJQGkhfsg': 'Tensor', 'mmm3XBJg5gk8XJxEKBvdgptZz6SgK4tXvn36sodowMc': 'Magic Eden'}
 LISTINGS = 'https://api-mainnet.magiceden.dev/v2/collections/myths_of_brume/listings?listingAggMode=true&limit=100&offset='
+
+# The game's own swap board. An offer is an account of this program; the offered cards stay in the maker's wallet
+SWAPS = 'HzCL8hK3uhogDCVwJDfddN5h3jhW5DEMMpYzKbVebfAT'
+# What an offer can ask for by kind instead of by card, in the order the program numbers them
+KINDS = ['Action', 'Entity', 'Glitch', 'Locus', 'Phenomenon', 'Relic', 'Sun']
+COLORS = ['foramen', 'fulminis', 'ignis', 'nexus', 'splendor', 'none']
+SUBTYPES = ['Cultist', 'Librarian', 'Wanderer', 'Forger', 'Forest', 'Blight', 'Cave', 'Haven', 'Domain', 'Mountain', 'Maze', 'none']
 
 
 def key():
@@ -144,11 +151,16 @@ def balances(k, mint, unit):
         page += 1
 
 
+def unbase58(address):
+    n = 0
+    for c in address: n = n * 58 + '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'.index(c)
+    return n.to_bytes(32, 'big')
+
+
 def is_person(address):
     """False for addresses only a program can control, such as trading pools. Those are never valid ed25519 points."""
-    n, p = 0, 2**255 - 19
-    for c in address: n = n * 58 + '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'.index(c)
-    y = int.from_bytes(n.to_bytes(32, 'big'), 'little') & (2**255 - 1)
+    p = 2**255 - 19
+    y = int.from_bytes(unbase58(address), 'little') & (2**255 - 1)
     x2 = (y * y - 1) * pow(-121665 * pow(121666, -1, p) * y * y + 1, -1, p) % p
     return x2 == 0 or pow(x2, (p - 1) // 2, p) == 1
 
@@ -280,16 +292,90 @@ def markets(k, owners):
     return out, price
 
 
-def build(k):
-    with open(os.path.join(ROOT, 'docs', 'cards.json'), encoding='utf-8') as f:
-        index = {c['id']: i for i, c in enumerate(json.load(f))}
+def mover(offer):
+    """The address a swap offer uses to move its cards, worked out the way Solana derives program addresses."""
+    for bump in range(255, -1, -1):
+        a = base58(hashlib.sha256(b'authority' + unbase58(offer) + bytes([bump]) + unbase58(SWAPS) + b'ProgramDerivedAddress').digest())
+        if not is_person(a): return a
+
+
+def swap_offer(b, cards):
+    """One offer account: who made it, when it ends, the cards offered and the cards wanted in return.
+    Card numbers count from 0 and match cards.json. `want` has a list for each card asked for: any card on the list will do.
+    Layout: format, status, maker (32), first offered card (32), collection (32), number (8), expiry (8), its card number (2), then
+      formats 3, 7, 9: the one card wanted
+      formats 5, 6, 8, 10: mode (1, not in 5), more offered cards (address and number), cards wanted (each ending in a zero byte)
+    A wanted card is a bitmap of card numbers. Formats 7 to 10 put a filter before it: types, prisma and, in 9 and 10, subtypes."""
+    form, at = b[0], 116
+    if form not in (3, 5, 6, 7, 8, 9, 10) or b[1] not in (0, 128, 192, 224) or base58(b[66:98]) != CARDS: raise ValueError('unknown offer format')
+    def take(n):
+        nonlocal at
+        if at + n > len(b): raise ValueError('an offer is cut short')
+        at += n
+        return b[at - n:at]
+    def wanted():
+        ok, size = lambda c: True, 38
+        if form >= 7:
+            types, prisma = take(2)
+            subs = int.from_bytes(take(2), 'little') if form >= 9 else 2**len(SUBTYPES) - 1
+            def ok(c):
+                main, _, sub = c['type'].partition(', ')
+                if main in SUBTYPES: main, sub = 'Entity', main
+                return types >> KINDS.index(main) & 1 and prisma >> COLORS.index(c['color']) & 1 and subs >> SUBTYPES.index(sub or 'none') & 1
+            size = take(1)[0]
+            if size not in (0, 38): raise ValueError('unknown card list')
+        bits = int.from_bytes(take(size), 'little') if size else 2**len(cards) - 1
+        ids = [i for i, c in enumerate(cards) if bits >> i & 1 and ok(c)]
+        if not ids or bits >> len(cards): raise ValueError('an offer asks for cards we do not know')
+        return ids
+    give, mode = [(base58(b[34:66]), int.from_bytes(b[114:116], 'little'))], 0
+    if form in (3, 7, 9): want = [wanted()]
+    else:
+        if form != 5: mode = take(1)[0]
+        if mode > 3: raise ValueError('unknown offer mode')
+        give += [(base58(take(32)), int.from_bytes(take(2), 'little')) for _ in range(take(1)[0])]
+        want = []
+        for _ in range(take(1)[0]):
+            want.append(wanted())
+            if take(1) != b'\0': raise ValueError('unknown offer data')
+    if at != len(b) or not want: raise ValueError('unknown offer layout')
+    if mode & 2: want = [sorted({i for ids in want for i in ids})]      # any one of them is enough
+    return {'by': base58(b[2:34]), 'until': int.from_bytes(b[106:114], 'little', signed=True), 'give': give, 'any': bool(mode & 1), 'want': want}
+
+
+def swaps(k, live, cards):
+    """Offers on the game's swap board that can still be accepted."""
+    held, out = {a['id']: a for a in live}, []
+    for x in rpc(k, 'getProgramAccounts', [SWAPS, {'encoding': 'base64'}]):
+        b = base64.b64decode(x['account']['data'][0])
+        if b[0] in (4, 11): continue      # a wallet's offer count, and the board's settings
+        try: o = swap_offer(b, cards)
+        except (ValueError, IndexError) as e:
+            print('::warning::Skipped a swap offer:', x['pubkey'], e)
+            continue
+        if o['until'] <= time.time(): continue
+        # An offer loses a card for good once it leaves the maker's wallet or its permission to move it is taken back
+        permit, ready = mover(x['pubkey']), []
+        for asset, card in o['give']:
+            a = held.get(asset)
+            if not a or a['ownership']['owner'] != o['by'] or (((a.get('plugins') or {}).get('transfer_delegate') or {}).get('authority') or {}).get('address') != permit: continue
+            if card < len(cards) and cards[card]['id'] == card_id(a): ready.append(card)
+        if ready if o['any'] else len(ready) == len(o['give']): out.append({'id': x['pubkey'], **o, 'give': ready, 'any': o['any'] and len(ready) > 1})
+    return sorted(out, key=lambda o: (o['until'], o['id']))
+
+
+def card_id(a): return next((x['value'] for x in a['content']['metadata'].get('attributes') or [] if x['trait_type'] == 'Card ID'), None)
+
+
+def build(k, live, cards):
+    index = {c['id']: i for i, c in enumerate(cards)}
     held, hidden = collections.defaultdict(collections.Counter), collections.Counter()
-    live, listed = [a for a in group(k, CARDS) if not a.get('burnt')], []
+    listed = []
     market, onchain = markets(k, {a['ownership']['owner'] for a in live})
     price = {**(prices() if market else {}), **onchain}
     for a in live:
         owner = a['ownership']['owner']
-        cid = next((x['value'] for x in a['content']['metadata'].get('attributes') or [] if x['trait_type'] == 'Card ID'), None)
+        cid = card_id(a)
         if owner in market:           # for sale, so not in a player's wallet
             listed.append({'card': index.get(cid), 'id': a['id'], 'market': market[owner], **price.get(a['id'], {})})
         elif cid in index: held[owner][index[cid]] += 1
@@ -325,7 +411,9 @@ def check(k):
 if __name__ == '__main__':
     k = key()
     if '--check' in sys.argv: check(k); sys.exit()
-    data, (sold, kind) = build(k), packs(k)
+    with open(os.path.join(ROOT, 'docs', 'cards.json'), encoding='utf-8') as f: cards = json.load(f)
+    live = [a for a in group(k, CARDS) if not a.get('burnt')]
+    data, (sold, kind) = build(k, live, cards), packs(k)
     W = data['wallets'].values()
     try:      # extra, so the rest is still published if this can't be read
         who = {'generated': data['generated'], **players(k, data['wallets'], kind)}
@@ -335,6 +423,13 @@ if __name__ == '__main__':
             print('::warning::Player counts are drifting from the pack counts. Run update.py --recount')
         save('players.json', who)
     except (SystemExit, Exception) as e: print('::warning::Kept the old player counts:', str(e).replace(k, '<key>'))
+    # Offers come and go quickly, so if they can't be read, say so and don't show old ones
+    try: offers = swaps(k, live, cards)
+    except (SystemExit, Exception) as e:
+        print('::warning::No swap offers this time:', str(e).replace(k, '<key>'))
+        offers = None
+    save('swaps.json', {'generated': data['generated'], 'offers': offers})
+    print('swap offers:', 'unknown' if offers is None else len(offers))
     stats = {'generated': data['generated'], 'packs': sold, 'wallets': len(W), 'listed': len(data['listed']),
              'revealed': sum(sum(w['cards'].values()) for w in W) + sum(x['card'] is not None for x in data['listed']),
              'faceDown': sum(w['hidden'] for w in W) + sum(x['card'] is None for x in data['listed'])}
@@ -342,4 +437,4 @@ if __name__ == '__main__':
     print(stats['wallets'], 'wallets,', stats['revealed'], 'cards revealed,', stats['faceDown'], 'face down,', stats['listed'], 'for sale,', sum(p['minted'] for p in sold), 'packs minted')
     check(k)
     if '--push' in sys.argv:
-        git('commit', '-m', 'Update card data', '--', 'docs/data.json', 'docs/packs.json', 'docs/players.json'); git('push'); print('pushed')
+        git('commit', '-m', 'Update card data', '--', 'docs/data.json', 'docs/swaps.json', 'docs/packs.json', 'docs/players.json'); git('push'); print('pushed')

@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { createHash } from 'node:crypto';
 import { plan, flow, guessColors, partners, suggest, balance, isAddress, tally, holders, ask, others, extras, payment, judge, fetches, against } from './docs/match.js';
 const C = [{ color: 'ignis', type: 'Glitch', copies: 150 }, { color: 'nexus', type: 'Glitch', copies: 250 }, { color: 'ignis', type: 'Sun', copies: 600 }, { color: 'ignis', type: 'Sun', copies: 600 }, { color: 'none', type: 'Relic', copies: 100 }];
 test('a deck keeps four copies and gives away other colors', () => {
@@ -100,4 +100,9 @@ test('a spare card shows who may want it, what they may give and the offers it p
   const f = fetches(C, W, O, 'me', p); C.pop();
   assert.equal(f[1].wants, 1); assert.deepEqual(f[1].gets, { 0: ['them'] }); assert.deepEqual(f[1].offers, [O[0]]); assert.equal(f[0], undefined);
   assert.equal(against(C, 1, 0), 'rare'); assert.equal(against(C, 0, 1), 'common'); assert.equal(against(C, 2, 3), 'even');
+});
+// Browsers keep match.js for a while. Its address changes with its contents, so a new page never runs with an old copy.
+test('the page asks for this exact version of match.js', () => {
+  const v = createHash('sha256').update(fs.readFileSync('docs/match.js', 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 8);
+  assert.ok(fs.readFileSync('docs/index.html', 'utf8').includes(`'./match.js?v=${v}'`), `index.html should import ./match.js?v=${v}`);
 });

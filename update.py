@@ -40,6 +40,7 @@ EARNERS = 'https://sunsstudio.com/nfts.json'
 REWARDS, LEDGER = 'DB6pAQTxBVd8GdmrqeJT3GLLXSMm2gqmALuTwEgW9Zw3', '8An7pFW95BUrJSKwNoz8ycTAXnXPk4SdgqEfZkUZXA7r'
 # The treasury and the wallet that issued the old PX, which aren't players
 TEAM = {'DEV1e7Rej7bc8tcWhgXQdMLLFAnm7gCnroAmkc7KyVSX', 'EKx4b376L4XkzKY7eTQ2SzXBwH4NKuHHjKbCpckJQyTZ'}
+RIPS = 60                  # how many of the latest opened packs to keep, with their cards
 LAUNCH = 1797350400        # 15 December 2026, 16:00 UTC; anything earlier is the developers testing
 
 # Marketplace programs that hold each listed card in an account of their own
@@ -194,8 +195,9 @@ def gumdrop(k):
     return dict(out)
 
 
-def players(k, holders, kind):
-    """Packs bought and opened and PX spent and left, by wallet. Adds only what is new to the saved counts."""
+def players(k, holders, kind, face):
+    """Packs bought and opened and PX spent and left, by wallet. Adds only what is new to the saved counts.
+    `face` has each card's number by its address, or None while it is face down."""
     path, old = os.path.join(ROOT, 'docs', 'players.json'), {'seen': {}, 'wallets': {}}
     if '--recount' not in sys.argv and os.path.exists(path):
         with open(path, encoding='utf-8') as f: old = json.load(f)
@@ -207,6 +209,7 @@ def players(k, holders, kind):
     hours = collections.defaultdict(lambda: collections.defaultdict(lambda: [0, 0]))
     for h, kinds in old.get('hours', {}).items():
         for name, n in kinds.items(): hours[h][name] = list(n)
+    rips = dict(old.get('rips', {}))      # the latest opened packs, by transaction
     todo = {}      # a dict, because a transaction that touches two pack collections is listed under both
     for c in PACK_GROUPS:
         new, seen[c] = history(k, c, old['seen'].get(c))
@@ -218,6 +221,9 @@ def players(k, holders, kind):
         out, kinds = receipt(t), collections.Counter(kind[x] for x in keys if x in kind)
         # a pack too new to be in the list: stop, and count it on the next refresh
         if sum(kinds.values()) < out['bought'] + out['opened']: sys.exit('a new pack is not listed yet')
+        inside = [x for x in keys if x in face]
+        if out['opened'] == 1 and len(inside) == 6 and len(kinds) == 1:
+            rips[sig] = {'time': t['blockTime'], 'wallet': out['wallet'], 'type': next(iter(kinds)), 'cards': inside}
         return {**out, 'kinds': kinds, 'time': t['blockTime']}
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         for x in pool.map(read, todo):
@@ -226,6 +232,14 @@ def players(k, holders, kind):
                 if x['bought'] or x['opened']: hours[time.strftime('%Y-%m-%dT%H', time.gmtime(at))][name][0 if x['bought'] else 1] += n
             if x['bought']: first[w], last[w] = min(at, first.get(w, at)), max(at, last.get(w, at))
             count[w].update(x)
+    if not old.get('rips'):      # the first time, look back for the latest opened packs without counting them again
+        try:
+            recent = [x['signature'] for x in rpc(k, 'getSignaturesForAddress', [PACK_GROUPS[0], {'limit': 100, 'commitment': 'finalized'}]) if not x['err']]
+            with concurrent.futures.ThreadPoolExecutor(8) as pool: list(pool.map(read, [x for x in recent if x not in todo]))
+        except SystemExit as e: print('::warning::Could not look back for opened packs:', str(e).replace(k, '<key>'))
+    # a card is kept by address until it is face up, then by number
+    for x in rips.values(): x['cards'] = [c if isinstance(c, int) or face.get(c) is None else face[c] for c in x['cards']]
+    rips = dict(sorted(rips.items(), key=lambda x: -x[1]['time'])[:RIPS])
     px, legacy = balances(k, PX, 10**9), balances(k, OLD_PX, 1)
     # Finding who holds 11,501 NFTs takes many calls, so do it once an hour and keep the last answer in between
     earned, checked = {w: x['unclaimed'] for w, x in old['wallets'].items() if x.get('unclaimed')}, old.get('unclaimedAt', 0)
@@ -243,7 +257,7 @@ def players(k, holders, kind):
         if drop.get(w): row['gumdrop'] = drop[w]
         if legacy.get(w): row['oldPx'] = legacy[w]
         wallets[w] = row
-    return {'byName': True, 'seen': seen, 'unclaimedAt': checked, 'hours': {h: {k: v for k, v in sorted(x.items())} for h, x in sorted(hours.items())}, 'wallets': wallets}
+    return {'byName': True, 'seen': seen, 'unclaimedAt': checked, 'hours': {h: {k: v for k, v in sorted(x.items())} for h, x in sorted(hours.items())}, 'rips': rips, 'wallets': wallets}
 
 
 def prices():
@@ -415,8 +429,9 @@ if __name__ == '__main__':
     live = [a for a in group(k, CARDS) if not a.get('burnt')]
     data, (sold, kind) = build(k, live, cards), packs(k)
     W = data['wallets'].values()
+    index = {c['id']: i for i, c in enumerate(cards)}
     try:      # extra, so the rest is still published if this can't be read
-        who = {'generated': data['generated'], **players(k, data['wallets'], kind)}
+        who = {'generated': data['generated'], **players(k, data['wallets'], kind, {a['id']: index.get(card_id(a)) for a in live})}
         bought, opened = (sum(x[f] for x in who['wallets'].values()) for f in ('bought', 'opened'))
         print(bought, 'packs bought and', opened, 'opened;', len(who['wallets']), 'wallets with cards, packs or PX')
         if abs(bought - sum(p['minted'] for p in sold)) > 25 or abs(opened - sum(p['opened'] for p in sold)) > 25:
